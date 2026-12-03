@@ -40,6 +40,8 @@ UNITY AID is a community-help platform built with Express, MySQL, and a static H
 
 Deploy the Express app and MySQL database as separate services, or use a platform that supports both. In the app host's secret/environment settings, configure `NODE_ENV=production`, a unique long random `JWT_SECRET`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, and `DB_SSL=true`. Add the database provider's trusted CA file with `DB_SSL_CA_PATH` if required. The server refuses to start in production without database credentials and TLS.
 
+TLS certificate verification is enabled by default. If a provider presents a self-signed database certificate and the app connects only through an encrypted private service network, set `DB_SSL_REJECT_UNAUTHORIZED=false` to keep TLS encryption while allowing that certificate. This disables server certificate identity verification; do not use it for public database connections. Railway private networking is encrypted with WireGuard, so this setting can be used for a Railway-only private MySQL connection.
+
 Use HTTPS, restrict the database network allowlist to the app host and the backup PC, and give the app a database user with only the permissions it needs. Keep `uploads/` on a persistent disk or move uploads to private object storage before launch; many app hosts erase local files on redeploy. Same-origin app hosting is simplest; configure `CORS_ORIGINS` only for exact trusted frontend origins if the app and UI must be split.
 
 Create the hosted database in its provider console first. From a trusted operator PC, install the MySQL client tools and configure a one-time schema-admin login path (the password is prompted interactively):

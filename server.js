@@ -91,9 +91,10 @@ app.use('/css', express.static(path.join(__dirname, 'css')));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
 // ---- MySQL pool (promise) ----
+const dbSslRejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
 const dbSsl = process.env.DB_SSL === 'true'
   ? {
-      rejectUnauthorized: true,
+      rejectUnauthorized: dbSslRejectUnauthorized,
       ...(process.env.DB_SSL_CA_PATH
         ? { ca: fs.readFileSync(path.resolve(process.env.DB_SSL_CA_PATH), 'utf8') }
         : {})

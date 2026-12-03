@@ -296,6 +296,11 @@ function showPageSection(pageId) {
   // 4) update navbar active state
   updateActiveNav(pageId);
 
+  const navCollapse = document.getElementById('navbarNav');
+  if (window.innerWidth < 992 && navCollapse && navCollapse.classList.contains('show') && window.bootstrap) {
+    bootstrap.Collapse.getOrCreateInstance(navCollapse).hide();
+  }
+
   // 5) load page-specific data
   loadPageData(pageId);
 }
@@ -310,7 +315,13 @@ function updateActiveNav(pageId) {
   links.forEach(link => {
     const href = link.getAttribute('href') || '';
     const hash = href.startsWith('#') ? href.slice(1) : '';
-    link.classList.toggle('active', hash === pageId);
+    const isActive = hash === pageId;
+    link.classList.toggle('active', isActive);
+    if (isActive) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
   });
 }
 

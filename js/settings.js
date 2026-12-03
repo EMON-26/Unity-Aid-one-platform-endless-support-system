@@ -56,7 +56,8 @@ async function fetchUserSettings() {
     if (showOnMap) showOnMap.checked = !!settings.show_on_map;
     if (notifyEmail) notifyEmail.checked = !!settings.notify_email;
     if (notifyPush) notifyPush.checked = settings.notify_push !== 0;
-    if (themeSel && settings.theme) themeSel.value = settings.theme;
+    const savedTheme = settings.theme || localStorage.getItem('unityAidTheme');
+    if (themeSel && savedTheme) themeSel.value = savedTheme;
 
     applyTheme(themeSel ? themeSel.value : 'system');
   } catch (err) {
@@ -100,7 +101,7 @@ function applyTheme(theme) {
   const root = document.documentElement;
   const body = document.body;
 
-  let finalTheme = theme || localStorage.getItem('unityAidTheme') || 'dark';
+  let finalTheme = theme || localStorage.getItem('unityAidTheme') || 'light';
   if (finalTheme === 'system') {
     const prefersDark = window.matchMedia &&
                         window.matchMedia('(prefers-color-scheme: dark)').matches;

@@ -3995,3 +3995,430 @@ body[data-theme="light"] .request-update-list {
     transform: none;
   }
 }
+
+/* Workspaces: give each route a product UI, not just shared colors */
+.page-section:not(#home) {
+  width: 100%;
+  max-width: 1480px;
+  margin-right: auto;
+  margin-left: auto;
+  padding-right: clamp(1rem, 2vw, 2rem) !important;
+  padding-left: clamp(1rem, 2vw, 2rem) !important;
+}
+
+.page-section:not(#home) > .section-header {
+  position: relative;
+  display: flex;
+  min-height: 132px;
+  margin-bottom: 1.75rem !important;
+  padding: 1.2rem 0 1.35rem;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.page-section:not(#home) > .section-header .section-kicker {
+  display: inline-flex;
+  margin-bottom: .45rem;
+  align-items: center;
+  gap: .45rem;
+  color: var(--ui-primary);
+}
+
+.page-section:not(#home) > .section-header .section-title {
+  margin-bottom: .3rem;
+}
+
+.page-section:not(#home) > .section-header .section-subtitle {
+  max-width: 700px;
+  margin-bottom: 0;
+  font-size: .96rem;
+}
+
+#request-help > .section-header,
+#offer-help > .section-header {
+  min-height: 150px;
+}
+
+#requestHelpForm,
+#offerHelpForm {
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+
+#requestHelpForm > .row:first-child,
+#offerHelpForm > .mb-3:first-child {
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+#requestHelpForm .form-label,
+#offerHelpForm .form-label {
+  display: block;
+  margin-bottom: .5rem;
+  color: var(--ui-ink);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+#requestHelpForm textarea,
+#offerHelpForm textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+#requestHelpForm .form-text {
+  display: block;
+  margin-top: .55rem;
+  color: var(--ui-muted);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+
+#requestHelpForm .input-group > .btn {
+  min-width: 46px;
+  margin-left: .4rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 11px !important;
+  background: var(--ui-surface-muted);
+  color: var(--ui-ink);
+}
+
+#requestHelpForm .input-group > .form-control {
+  border-radius: 11px !important;
+}
+
+#requestHelpForm .alert-warning-soft,
+#requestHelpForm .alert-danger {
+  padding: .9rem 1rem;
+  border: 1px solid color-mix(in srgb, #d59a37 25%, var(--ui-line));
+  border-radius: 13px;
+  background: var(--ui-warm);
+  color: var(--ui-ink);
+  font-size: .83rem;
+}
+
+#requestHelpForm button[type="submit"],
+#offerHelpForm button[type="submit"] {
+  min-height: 50px;
+  margin-top: .25rem;
+  border-radius: 13px;
+  font-size: .95rem;
+}
+
+#request-help .col-lg-5 > .card-modern,
+#offer-help .col-lg-5 > .card-modern {
+  padding: 1.3rem;
+  box-shadow: none;
+}
+
+#request-help .col-lg-5 > .card-modern:first-child {
+  border-top: 3px solid var(--ui-danger);
+}
+
+#request-help .col-lg-5 > .card-modern:first-child h5 > i {
+  color: var(--ui-danger);
+}
+
+#request-help .col-lg-5 > .card-modern:last-child,
+#offer-help .col-lg-5 > .card-modern:last-child {
+  background: var(--ui-surface-muted);
+}
+
+#request-help .col-lg-5 > .card-modern ul,
+#offer-help .col-lg-5 > .card-modern ul {
+  padding-left: 1.1rem;
+  color: var(--ui-muted);
+}
+
+#request-help .col-lg-5 > .card-modern li,
+#offer-help .col-lg-5 > .card-modern li {
+  margin-bottom: .65rem;
+  padding-left: .15rem;
+  line-height: 1.55;
+}
+
+#offerHelpForm .mb-3 {
+  margin-bottom: 1.1rem !important;
+}
+
+#offer-help .info-card {
+  border-top: 3px solid var(--ui-primary);
+}
+
+#offer-help #availableHelpsList .card-modern,
+#offer-help #myVolunteerCommitmentsList .card-modern,
+#request-help #requestTimeline .card-modern {
+  margin-top: .8rem;
+  padding: 1rem;
+  border-radius: 13px;
+  background: var(--ui-surface-muted);
+  box-shadow: none;
+}
+
+#jobs .section-header {
+  min-height: 148px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+#jobs .section-header > div {
+  flex: 1;
+}
+
+#jobs .section-header > button {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding-right: 1.15rem;
+  padding-left: 1.15rem;
+}
+
+#jobs .row.g-4 > .col-lg-8 > .card-modern,
+#jobs .row.g-4 > .col-lg-4 > .card-modern {
+  padding: clamp(1.1rem, 2vw, 1.5rem);
+  box-shadow: none;
+}
+
+#jobs .row.g-4 > .col-lg-4 > .card-modern {
+  position: sticky;
+  top: 1.25rem;
+  background: var(--ui-surface-muted);
+}
+
+#jobsList > .card-modern {
+  padding: 1.1rem;
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: none;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+#jobsList > .card-modern:hover {
+  border-color: color-mix(in srgb, var(--ui-primary) 35%, var(--ui-line));
+  box-shadow: 0 10px 24px rgba(24, 46, 35, .06);
+}
+
+#resources > .card-modern.mb-4 {
+  padding: 1rem;
+  background: var(--ui-surface-muted);
+  box-shadow: none;
+}
+
+#resources > .row.g-3.mb-4 > [class*="col-"] > .card-modern {
+  display: flex;
+  min-height: 225px;
+  padding: 1.1rem;
+  align-items: stretch;
+  flex-direction: column;
+  box-shadow: none;
+  text-align: left !important;
+}
+
+#resources > .row.g-3.mb-4 > [class*="col-"] > .card-modern > div:first-child {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-bottom: .85rem !important;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--ui-primary-soft);
+}
+
+#resources > .row.g-3.mb-4 > [class*="col-"] > .card-modern > div:first-child i {
+  color: var(--ui-primary) !important;
+  font-size: 1.15rem;
+}
+
+#resources > .row.g-3.mb-4 > [class*="col-"] > .card-modern h6 {
+  color: var(--ui-ink);
+  font-size: .92rem;
+  font-weight: 750;
+}
+
+#resources > .row.g-3.mb-4 > [class*="col-"] > .card-modern p {
+  flex: 1;
+  color: var(--ui-muted) !important;
+  font-size: .8rem;
+}
+
+#resources > .card-modern:last-of-type {
+  box-shadow: none;
+}
+
+#resourcesList > .card-modern {
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--ui-surface-muted);
+  box-shadow: none;
+}
+
+#profile .profile-card {
+  position: relative;
+  padding: 1.6rem;
+  overflow: hidden;
+  box-shadow: none;
+  text-align: left;
+}
+
+#profile .profile-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--ui-primary);
+  content: "";
+}
+
+#profile .profile-avatar {
+  width: 76px;
+  height: 76px;
+  margin: 0 0 1.2rem;
+  border: 4px solid var(--ui-surface);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  font-size: 1.6rem;
+}
+
+#profile .profile-card h4 {
+  margin-bottom: .25rem;
+  color: var(--ui-ink);
+  font-family: "Manrope", sans-serif;
+  font-weight: 750;
+}
+
+#profile .row.g-4 > .col-lg-8 > .card-modern {
+  min-height: 260px;
+  box-shadow: none;
+}
+
+#profile .activity-timeline > * {
+  padding: .9rem 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+#admin-dashboard {
+  padding-top: 2rem !important;
+}
+
+#admin-dashboard .section-header {
+  min-height: 125px;
+}
+
+#admin-dashboard .row.g-3.mb-4 > [class*="col-"] > .card-modern {
+  min-height: 150px;
+  padding: 1.35rem;
+  box-shadow: none;
+}
+
+#admin-dashboard .row.g-3.mb-4 .h3 {
+  font-size: 2.25rem;
+}
+
+#admin-dashboard .row.g-3:not(.mb-4) > .col-xl-8 > .card-modern {
+  min-height: 440px;
+}
+
+#admin-dashboard .row.g-3:not(.mb-4) > .col-xl-4 .card-modern {
+  padding: 1.15rem;
+}
+
+#chat .row.g-4 > .col-lg-4 > .card-modern,
+#chat .row.g-4 > .col-lg-8 > .card-modern {
+  min-height: 540px;
+  padding: 1.15rem;
+  box-shadow: none;
+}
+
+#chat .row.g-4 > .col-lg-4 > .card-modern {
+  background: var(--ui-surface-muted);
+}
+
+#chat #chatMessagesList {
+  border: 1px solid var(--ui-line) !important;
+  border-radius: 14px !important;
+  background: var(--ui-surface-muted) !important;
+  color: var(--ui-ink);
+}
+
+#chat .chat-composer .input-group {
+  gap: .45rem;
+}
+
+#chat .chat-composer .input-group > * {
+  border-radius: 11px !important;
+}
+
+#settings .row.g-4 > [class*="col-"] > .card-modern {
+  padding: clamp(1.1rem, 2vw, 1.55rem);
+  box-shadow: none;
+}
+
+#settings .row.g-4 > [class*="col-"] > .card-modern h5 {
+  margin-top: 1.25rem;
+  color: var(--ui-ink);
+  font-size: .98rem;
+  font-weight: 750;
+}
+
+#settings .row.g-4 > [class*="col-"] > .card-modern h5:first-child {
+  margin-top: 0;
+}
+
+#settings .row.g-4 > [class*="col-"] > .card-modern hr {
+  border-color: var(--ui-line);
+  opacity: 1;
+}
+
+#settings .form-check {
+  padding: .75rem .75rem .75rem 2.25rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-surface-muted);
+}
+
+#feedback.page-section > .card-modern {
+  max-width: 720px;
+  margin: 3rem auto;
+  padding: 3rem 2rem;
+  box-shadow: none;
+}
+
+@media (max-width: 767.98px) {
+  .page-section:not(#home) {
+    padding-right: .25rem !important;
+    padding-left: .25rem !important;
+  }
+
+  .page-section:not(#home) > .section-header {
+    min-height: 0;
+    padding: .75rem 0 1rem;
+  }
+
+  #jobs .section-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #jobs .section-header > button {
+    width: 100%;
+  }
+
+  #jobs .row.g-4 > .col-lg-4 > .card-modern {
+    position: static;
+  }
+
+  #chat .row.g-4 > .col-lg-4 > .card-modern,
+  #chat .row.g-4 > .col-lg-8 > .card-modern {
+    min-height: 0;
+  }
+
+  #admin-dashboard .row.g-3:not(.mb-4) > .col-xl-8 > .card-modern {
+    min-height: 0;
+  }
+}

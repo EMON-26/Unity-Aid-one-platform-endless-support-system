@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNITY AID - Community Emergency Response Platform</title>
+
+    <!-- Styles & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+</head>
+
+<body>
+
+    <!-- Background + overlay -->
+    <div class="gradient-bg"></div>
+
+    <!-- Main wrapper -->
+    <div class="app-shell">
+
+        <!-- Navbar -->
+        <nav class="navbar navbar-expand-lg navbar-dark navbar-modern fixed-top">
+
+  <div class="container">
+    <a class="navbar-brand logo" href="#">
+  <img src="uploads/logo.png" alt="Unity Aid Logo" class="navbar-logo">
+  UNITY AID
+</a>
+
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <i class="fas fa-bars"></i>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern active" href="#home">
+            <i class="fas fa-home me-1"></i>Home
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#request-help">
+            <i class="fas fa-plus-circle me-1"></i>Request Help
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#offer-help">
+            <i class="fas fa-hand-holding-heart me-1"></i>Offer Help
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#jobs">
+            <i class="fas fa-briefcase me-1"></i>Community Jobs
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#resources">
+            <i class="fas fa-ambulance me-1"></i>Resources
+          </a>
+        </li>
+
+        <!-- NEW: Chat, Feedback, Settings links -->
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#chat">
+            <i class="fas fa-comments me-1"></i>Chat
+          </a>
+        </li>
+        <!-- <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#feedback">
+            <i class="fas fa-comment-dots me-1"></i>Feedback
+          </a>
+        </li> -->
+        <li class="nav-item">
+          <a class="nav-link nav-link-modern" href="#settings">
+            <i class="fas fa-gear me-1"></i>Settings
+          </a>
+        </li>
+
+        <li class="nav-item" id="profileLink" style="display: none;">
+          <a class="nav-link nav-link-modern" href="#profile">
+            <i class="fas fa-user me-1"></i>Profile
+          </a>
+        </li>
+
+        <li class="nav-item" id="adminLink" style="display: none;">
+  <a class="nav-link nav-link-modern text-warning" href="#admin-dashboard">
+    <i class="fas fa-user-shield me-1"></i>Admin
+  </a>
+</li>
+
+
+        <li class="nav-item" id="logoutNavItem" style="display:none;">
+  <button id="logoutBtn" class="btn btn-link nav-link nav-link-modern px-3">
+    <i class="fas fa-sign-out-alt me-1"></i> Logout
+  </button>
+</li>
+
+      </ul>
+
+      <!-- Auth + Notifications -->
+      <div class="d-flex align-items-center gap-2" id="authSection">
+        <!-- NEW: notifications dropdown (hidden until login via JS) -->
+        <div id="notifyWrapper" class="dropdown me-1 d-none">
+          <button class="btn btn-outline-light btn-sm notifications-btn"
+                  id="notificationsBtn"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false">
+            <i class="fas fa-bell"></i>
+            <span id="notificationsCount" class="badge bg-danger ms-1 d-none">0</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end notifications-menu">
+            <div class="dropdown-header d-flex justify-content-between align-items-center">
+              <span>Notifications</span>
+              <button type="button" class="btn btn-link btn-sm p-0" id="markAllReadBtn">
+                Mark all as read
+              </button>
+            </div>
+            <div id="notificationsList" class="p-2 notifications-list">
+              <div class="text-muted small text-center py-2">No notifications yet.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Existing Get Started / user avatar area -->
+        <button class="btn btn-primary-modern btn-modern" data-bs-toggle="modal"
+                data-bs-target="#authModal" id="getStartedBtn">
+          <i class="fas fa-sign-in-alt me-1"></i>Get Started
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+        <!-- ===================== HOME / HERO + LIVE DASHBOARD ===================== -->
+<section id="home" class="page-section home-section">
+  <div class="hero-section container">
+    <div class="hero-text">
+      <div class="home-eyebrow"><span class="home-eyebrow-dot"></span> A stronger community starts nearby</div>
+      <h1 class="hero-title">
+        Good things happen when <span class="gradient-text">neighbors show up.</span>
+      </h1>
+      <p class="hero-subtitle">
+        Find a practical way to help, ask for support, or bring your community together.
+        Every small act can make a real difference.
+      </p>
+
+      <div class="hero-actions">
+        <button class="btn btn-accent hero-btn" onclick="showPageSection('offer-help')">
+          <i class="fas fa-hand-holding-heart me-2"></i>Find a way to help
+        </button>
+        <button class="btn btn-outline-light hero-btn" onclick="showPageSection('offer-help')">
+          Join as a volunteer
+        </button>
+        <button class="btn btn-link hero-request-link" onclick="showPageSection('request-help')">
+          I need help <i class="fas fa-arrow-right ms-1"></i>
+        </button>
+      </div>
+
+      <div class="hero-badges">
+        <span><i class="fas fa-people-group me-1"></i> Neighbor-powered</span>
+        <span><i class="fas fa-bolt me-1"></i> Real needs, right now</span>
+        <span><i class="fas fa-heart me-1"></i> Help at your pace</span>
+      </div>
+    </div>
+
+    <div class="hero-side-card card-modern">
+      <div class="snapshot-heading">
+        <div>
+          <span class="home-card-kicker">COMMUNITY PULSE</span>
+          <h5 class="mb-0 mt-1">Help is happening</h5>
+        </div>
+        <span id="homeSnapshotStatus" class="snapshot-live"><span class="snapshot-live-dot" aria-hidden="true"></span><span id="homeSnapshotStatusText">CONNECTING</span></span>
+      </div>
+      <div class="hero-metrics">
+        <div class="metric">
+          <span class="metric-label">Open requests</span>
+          <span id="homeActiveEmergencies" class="metric-value">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Volunteers on map</span>
+          <span id="homeActiveVolunteers" class="metric-value">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Mapped resources</span>
+          <span id="homeNearbyResources" class="metric-value">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Open community jobs</span>
+          <span id="homeOpenJobs" class="metric-value">0</span>
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        A live look at requests, community work, and local resources.
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== COMMUNITY BOARD + SKILL-BASED NEIGHBOR MATCH ===== -->
+  <div class="home-live container">
+    <div class="row g-4">
+      <div class="col-xl-8">
+        <div id="communityBoard" class="community-board card-modern h-100">
+          <div class="community-board-heading">
+            <div>
+              <span class="home-card-kicker">THE NEIGHBORHOOD BOARD</span>
+              <h2 class="mb-1">A little help goes a long way.</h2>
+              <p class="text-muted mb-0">Real requests and community jobs, all in one place.</p>
+            </div>
+            <button class="btn btn-accent btn-sm" onclick="showPageSection('request-help')">
+              <i class="fas fa-plus me-1"></i>Ask for help
+            </button>
+          </div>
+          <div class="community-toolbar">
+            <div class="community-filters" role="group" aria-label="Filter community posts">
+              <button type="button" class="community-filter active" data-community-filter="all" aria-pressed="true">Everything</button>
+              <button type="button" class="community-filter" data-community-filter="requests" aria-pressed="false">Help requests</button>
+              <button type="button" class="community-filter" data-community-filter="jobs" aria-pressed="false">Community jobs</button>
+              <button type="button" class="community-filter" data-community-filter="urgent" aria-pressed="false">Urgent</button>
+              <button type="button" class="community-filter" data-community-filter="nearby" id="communityNearbyFilter" aria-pressed="false" hidden>Within 10 km</button>
+              <button type="button" class="community-filter" data-community-filter="matches" id="communityMatchFilter" aria-pressed="false" hidden>For my skills</button>
+            </div>
+            <label class="community-search">
+              <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+              <span class="visually-hidden">Search community posts</span>
+              <input id="communitySearchInput" type="search" placeholder="Search by need or place">
+            </label>
+          </div>
+          <div id="communityFeedSummary" class="community-feed-summary" aria-live="polite">Loading what your community needs…</div>
+          <div id="homeUrgentList" class="community-feed" aria-live="polite">
+            <div class="community-feed-loading"><span class="community-loader"></span> Finding ways to help…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-xl-4">
+        <div class="neighbor-match-card card-modern mb-3">
+          <div class="match-icon"><i class="fas fa-wand-magic-sparkles"></i></div>
+          <span class="home-card-kicker">A MORE PERSONAL WAY TO HELP</span>
+          <h3 class="mt-2 mb-2">Your skills have a place here.</h3>
+          <p id="neighborMatchSummary" class="small text-muted mb-3">
+            Add your skills to your profile and we’ll highlight community posts that could use them.
+          </p>
+          <div id="neighborMatchSkills" class="neighbor-skill-list" aria-label="Skills used for matching"></div>
+          <button type="button" id="neighborSkillAction" class="btn btn-outline-light btn-sm w-100 mt-3">
+            <i class="fas fa-user-pen me-1"></i>Set up my skills
+          </button>
+        </div>
+
+        <div class="community-safety-note">
+          <i class="fas fa-shield-heart"></i>
+          <div>
+            <strong>Help safely</strong>
+            <p class="small mb-0">Keep private details private. For immediate danger, contact your local emergency services first.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== WHO WE ARE ===================== -->
+  <section class="section who-we-are">
+    <div class="container">
+      <h2 class="section-title">Who We Are</h2>
+      <p class="section-desc">
+        UNITY AID is a community-driven platform built for cities, towns, and villages facing
+        floods, fires, accidents, and everyday emergencies. We don’t replace official services —
+        we help communities coordinate around them.
+      </p>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <i class="fas fa-hands-helping feature-icon"></i>
+          <h4>People-First</h4>
+          <p>We connect those in need with neighbors, NGOs, and responders who can help.</p>
+        </div>
+
+        <div class="feature-card">
+          <i class="fas fa-map-marked-alt feature-icon"></i>
+          <h4>Location-Aware</h4>
+          <p>Requests and offers are organized by area, distance, and urgency.</p>
+        </div>
+
+        <div class="feature-card">
+          <i class="fas fa-bolt feature-icon"></i>
+          <h4>Fast & Transparent</h4>
+          <p>Track progress, see who is responding, and follow a clear timeline.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HOW IT WORKS ===================== -->
+  <section class="section how-it-works">
+    <div class="container">
+      <h2 class="section-title">How UNITY AID Works</h2>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-number">1</span>
+          <h4>Share What’s Happening</h4>
+          <p>Describe the situation, location, and people affected. Attach photos if needed.</p>
+        </div>
+
+        <div class="step">
+          <span class="step-number">2</span>
+          <h4>Match the Right Helpers</h4>
+          <p>Nearby volunteers, NGOs, and resources are alerted based on skills and capacity.</p>
+        </div>
+
+        <div class="step">
+          <span class="step-number">3</span>
+          <h4>Coordinate & Resolve</h4>
+          <p>Use chat, maps, and updates to ensure help arrives and the case is resolved.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== IMPACT & STORIES ===================== -->
+  <section class="section impact">
+    <div class="container">
+      <h2 class="section-title">Impact at a Glance</h2>
+
+      <div class="impact-grid">
+        <div class="impact-box">
+          <h3 id="homeImpactRequests">0</h3>
+          <p>Requests Coordinated</p>
+        </div>
+        <div class="impact-box">
+          <h3 id="homeImpactVolunteers">0</h3>
+          <p>Registered Volunteers</p>
+        </div>
+        <div class="impact-box">
+          <h3 id="homeImpactAreas">0</h3>
+          <p>Communities Reached</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TESTIMONIALS ===================== -->
+  <section class="section testimonials">
+    <div class="container">
+      <h2 class="section-title">What People Are Saying</h2>
+
+      <div class="testimonial-slider">
+        <div class="testimonial">
+          <p>"UNITY AID helped us mobilize volunteers during a local flood in under an hour."</p>
+          <span>- Local NGO Coordinator</span>
+        </div>
+        <div class="testimonial">
+          <p>"As a volunteer, I finally have one place to see who needs help near me."</p>
+          <span>- Community Volunteer</span>
+        </div>
+        <div class="testimonial">
+          <p>"Our neighborhood uses UNITY AID to stay prepared and respond together."</p>
+          <span>- Community Organizer</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FINAL CTA ===================== -->
+  <section class="section cta">
+    <div class="container text-center">
+      <h2>Ready to Join the Response Network?</h2>
+      <p class="mb-3">
+        Whether you need help, want to help, or manage an organization — UNITY AID is built for you.
+      </p>
+      <button class="btn btn-accent btn-lg me-2" onclick="showPageSection('offer-help')">
+        Become a Volunteer
+      </button>
+      <button class="btn btn-outline-light btn-lg" onclick="showPageSection('request-help')">
+        Submit a Request
+      </button>
+    </div>
+  </section>
+</section>
+
+<!-- Request Help Page -->
+<section id="request-help" class="page-section container py-5" style="display:none;">
+    <div class="section-header mb-4">
+        <span class="section-kicker">Emergency Form</span>
+        <h2 class="section-title">Request Help</h2>
+        <p class="section-subtitle">
+            Share your situation with as many details as possible, so the right responders can reach you quickly.
+        </p>
+    </div>
+
+    <div class="row g-4">
+        <!-- LEFT: FORM -->
+        <div class="col-lg-7">
+            <form id="requestHelpForm" class="form-modern" data-help-request-form>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">What kind of support is needed?</label>
+                        <select class="form-select form-control-modern" id="emergencyType" required>
+                            <option value="">Choose a need</option>
+                            <option>Building Collapse</option>
+                            <option>Fire</option>
+                            <option>Flood</option>
+                            <option>Medical Emergency</option>
+                            <option>Road Accident</option>
+                            <option>Food or essentials</option>
+                            <option>Transport or errands</option>
+                            <option>Community support</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">How soon is help needed?</label>
+                        <select class="form-select form-control-modern" id="emergencySeverity" required>
+                            <option value="">Choose timing</option>
+                            <option value="Critical">Immediate danger</option>
+                            <option value="High">As soon as possible</option>
+                            <option value="Medium">Today</option>
+                            <option value="Low">Flexible / not urgent</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="alert alert-danger d-none mb-3" id="immediateDangerNotice" role="alert">
+                    <strong><i class="fas fa-triangle-exclamation me-2"></i>Immediate danger?</strong>
+                    Call your local emergency services now. UNITY AID is a community coordination tool and cannot dispatch emergency responders.
+                </div>
+
+                <!-- LOCATION + ACTION BUTTONS -->
+                <div class="mb-3">
+                    <label class="form-label">Location</label>
+                    <div class="input-group">
+                        <input type="text"
+                               id="emergencyLocation"
+                               class="form-control form-control-modern"
+                               placeholder="Your full location (shared only after a helper is assigned)"
+                               required>
+                        <button class="btn btn-outline-light btn-sm"
+                                type="button"
+                                id="useMyLocationBtn">
+                            <i class="fas fa-location-crosshairs"></i>
+                        </button>
+                        <button class="btn btn-outline-light btn-sm"
+                                type="button"
+                                id="pickOnMapBtn">
+                            <i class="fas fa-map-marker-alt"></i>
+                        </button>
+                    </div>
+                    <!-- hidden lat/lng populated by JS -->
+                    <input type="hidden" id="emergencyLat">
+                    <input type="hidden" id="emergencyLng">
+                    <small class="form-text text-muted">
+                    Your exact location is private until a helper is assigned. Public posts show only approximate distance; do not include an address or phone number in your description.
+                    </small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Describe Your Situation</label>
+                    <textarea id="emergencyDescription"
+                              class="form-control form-control-modern"
+                              rows="4"
+                              placeholder="Explain what happened, how many people are affected, and what help is needed. Avoid personal contact details."
+                              required></textarea>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label">Number of People Affected</label>
+                        <input type="number"
+                               id="peopleAffected"
+                               class="form-control form-control-modern"
+                               min="1"
+                               placeholder="e.g., 4">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Contact Number <span class="text-muted">(optional)</span></label>
+                        <input type="tel"
+                               id="emergencyPhone"
+                               class="form-control form-control-modern"
+                               placeholder="A number your helper can reach you on">
+                    </div>
+                    <div class="col-12">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="shareRequestContact">
+                        <label class="form-check-label small" for="shareRequestContact">Share this number only with the volunteer assigned to my request</label>
+                      </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Attachments (Photos, Documents)</label>
+                    <input type="file"
+                           id="emergencyFiles"
+                           class="form-control form-control-modern"
+                           multiple>
+                </div>
+
+                <div class="alert alert-warning-soft mb-3">
+                    <i class="fas fa-triangle-exclamation me-2"></i>
+                    Never share passwords, verification codes, banking details, or information you don't need to coordinate help.
+                </div>
+
+                <!-- status messages -->
+                <div id="requestMessage" class="alert d-none mt-2"></div>
+
+                <button type="submit" class="btn btn-accent btn-modern w-100">
+                    <i class="fas fa-paper-plane me-2"></i>Submit Emergency Request
+                </button>
+            </form>
+        </div>
+
+        <!-- RIGHT: INFO + TIMELINE -->
+        <div class="col-lg-5">
+            <div class="card-modern info-card mb-3">
+                <h5 class="mb-3"><i class="fas fa-circle-info me-2"></i>Your request, with you in control</h5>
+                <ol class="info-steps">
+                    <li>Your request appears on the community board without your name or exact map pin.</li>
+                    <li>An approved volunteer can accept it; only then can they see your exact location.</li>
+                    <li>You can message your assigned helper and follow each status update.</li>
+                    <li>You confirm when the request is resolved. You can cancel while it is still open.</li>
+                </ol>
+
+                <div class="border-top pt-3 mt-3">
+                    <h6 class="text-muted mb-2">Need immediate help?</h6>
+                    <p class="small mb-1">If someone is in immediate danger, call local emergency services first (999 in Bangladesh).</p>
+                    <button id="viewEmergencyContactsBtn"
+                            class="btn btn-outline-light btn-sm w-100">
+                        <i class="fas fa-phone-alt me-2"></i>View Emergency Contacts
+                    </button>
+                </div>
+            </div>
+
+            <!-- REQUEST TIMELINE CARD -->
+            <div class="card-modern">
+                <h5 class="mb-3"><i class="fas fa-clock me-2"></i>Your request updates</h5>
+                <div id="requestTimeline" class="small">
+                    <!-- timeline items will be injected -->
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- Offer Help Page -->
+<section id="offer-help" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Volunteers & Donors</span>
+    <h2 class="section-title">Offer Help</h2>
+    <p class="section-subtitle">
+      Register as a volunteer, NGO, or donor and start making a structured, trackable impact.
+    </p>
+  </div>
+
+  <div class="row g-4">
+    <!-- LEFT: form -->
+    <div class="col-lg-7">
+      <form id="offerHelpForm" class="form-modern">
+        <div class="mb-3">
+          <label class="form-label">I am a...</label>
+          <select id="helperType" class="form-select form-control-modern" required>
+            <option value="">Select</option>
+            <option value="Individual Volunteer">Individual Volunteer</option>
+            <option value="NGO / Organization">NGO / Organization</option>
+            <option value="Donor">Donor</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Full Name / Organization Name</label>
+          <input type="text"
+                 id="helperName"
+                 class="form-control form-control-modern"
+                 placeholder="Your full name or organization"
+                 required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Primary Location</label>
+          <input type="text"
+                 id="helperLocation"
+                 class="form-control form-control-modern"
+                 placeholder="City / area (e.g., Dhaka)"
+                 required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Skills / Resources</label>
+          <textarea id="helperSkills"
+                    class="form-control form-control-modern"
+                    rows="3"
+                    placeholder="e.g., First aid, medical supplies, vehicles, food packs"
+                    required></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Availability</label>
+          <select id="helperAvailability" class="form-select form-control-modern" required>
+            <option value="">Select</option>
+            <option value="Anytime (on call)">Anytime (on call)</option>
+            <option value="Weekdays">Weekdays</option>
+            <option value="Weekends">Weekends</option>
+            <option value="Evenings only">Evenings only</option>
+            <option value="Occasionally">Occasionally</option>
+          </select>
+        </div>
+
+        <!-- status message -->
+        <div id="offerHelpMessage" class="alert d-none mt-2"></div>
+
+        <button type="submit" class="btn btn-accent btn-modern w-100">
+          <i class="fas fa-hands-helping me-2"></i>Register as a Helper
+        </button>
+      </form>
+    </div>
+
+    <!-- RIGHT: info + NGO + available helps -->
+    <div class="col-lg-5">
+      <div class="card-modern mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <span class="section-kicker">Your follow-through</span>
+            <h5 class="mb-0 mt-1"><i class="fas fa-handshake-angle me-2"></i>My commitments</h5>
+          </div>
+          <span id="myCommitmentsCount" class="badge bg-primary-soft">0</span>
+        </div>
+        <div id="myVolunteerCommitmentsList" class="small">
+          <div class="text-muted">Sign in as an approved volunteer to see your accepted requests.</div>
+        </div>
+      </div>
+      <div class="card-modern info-card mb-3">
+        <h5 class="mb-3"><i class="fas fa-circle-info me-2"></i>Why Register Through UNITY AID?</h5>
+        <ul class="info-steps">
+          <li>Get matched to relevant, verified cases.</li>
+          <li>Avoid duplication of efforts in crowded crises.</li>
+          <li>Receive recognition and volunteering history.</li>
+          <li>Coordinate with NGOs and authorities efficiently.</li>
+        </ul>
+
+        <div class="border-top pt-3 mt-3">
+          <h6 class="text-muted mb-2">Already part of an NGO?</h6>
+          <p class="small mb-2">
+            Ask your organization admin to create an official NGO account. You will then receive an
+            invite to join their team inside UNITY AID.
+          </p>
+          <!-- IMPORTANT: ID added so JS can bind -->
+          <button type="button"
+                  class="btn btn-outline-light btn-sm w-100"
+                  id="ngoOnboardingBtn">
+            <i class="fas fa-building me-1"></i> Learn about NGO onboarding
+          </button>
+        </div>
+      </div>
+
+      <!-- New card: available help requests -->
+      <div class="card-modern">
+        <h5 class="mb-3">
+          <i class="fas fa-exclamation-circle me-2"></i>Requests That Need Help
+        </h5>
+        <div id="availableHelpsList" class="small">
+          <!-- filled by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Community Jobs Page -->
+<section id="jobs" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4 d-flex justify-content-between align-items-center">
+    <div>
+      <span class="section-kicker">Live Tasks</span>
+      <h2 class="section-title mb-1">Community Jobs & Missions</h2>
+      <p class="section-subtitle mb-0">
+        Tasks available for volunteers, NGOs, and community members based on real local needs.
+      </p>
+    </div>
+    <button class="btn btn-accent btn-modern" id="postJobBtn">
+      <i class="fas fa-plus-circle me-2"></i>Post a Job / Mission
+    </button>
+  </div>
+
+  <div class="row g-4">
+    <!-- Open jobs list -->
+    <div class="col-lg-8">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="mb-0">
+            <i class="fas fa-clipboard-check me-2"></i>Open Missions
+          </h5>
+          <span class="badge bg-primary-soft" id="jobsCountBadge">0 open</span>
+        </div>
+        <div id="jobsList">
+          <div class="text-muted small">Loading jobs...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="col-lg-4">
+      <div class="card-modern h-100">
+        <h5 class="mb-3">
+          <i class="fas fa-sliders-h me-2"></i>Filters
+        </h5>
+
+        <div class="mb-3">
+          <label class="form-label small">Category / Type</label>
+          <select id="jobsFilterType" class="form-select form-control-modern">
+            <option value="">Any</option>
+            <option value="Medical">Medical / Health</option>
+            <option value="Logistics">Logistics / Delivery</option>
+            <option value="Shelter">Shelter / Housing</option>
+            <option value="Food">Food & Supplies</option>
+            <option value="Education">Education / Awareness</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small">Status</label>
+          <select id="jobsFilterStatus" class="form-select form-control-modern">
+            <option value="Open" selected>Open only</option>
+            <option value="">Any</option>
+            <option value="Assigned">Assigned</option>
+            <option value="Awaiting Confirmation">Awaiting Confirmation</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small">Location contains</label>
+          <input type="text" id="jobsFilterLocation" class="form-control form-control-modern"
+                 placeholder="e.g., Mirpur, Dhaka">
+        </div>
+
+        <div class="d-grid gap-2">
+          <button class="btn btn-primary btn-modern" id="jobsFilterApplyBtn">
+            <i class="fas fa-filter me-2"></i>Apply Filter
+          </button>
+          <button class="btn btn-outline-light btn-modern" id="jobsFilterClearBtn">
+            <i class="fas fa-rotate-left me-2"></i>Clear Filter
+          </button>
+        </div>
+
+        <p class="small text-muted mt-3 mb-0">
+          Community jobs are non-emergency tasks like local deliveries, organising relief materials,
+          or checking on vulnerable neighbours. Always stay safe and verify details.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post Job Modal -->
+  <div class="modal fade" id="postJobModal" tabindex="-1" aria-labelledby="postJobModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content modal-modern">
+        <div class="modal-header">
+          <h5 class="modal-title" id="postJobModalLabel">
+            <i class="fas fa-plus-circle me-2"></i>Create New Community Job
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="postJobForm" class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Job Title</label>
+            <input type="text" id="jobTitle" class="form-control form-control-modern"
+                   placeholder="e.g., Deliver medicines to elderly resident" required>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Category</label>
+              <select id="jobCategory" class="form-select form-control-modern" required>
+                <option value="">Select</option>
+                <option value="Medical">Medical / Health</option>
+                <option value="Logistics">Logistics / Delivery</option>
+                <option value="Shelter">Shelter / Housing</option>
+                <option value="Food">Food & Supplies</option>
+                <option value="Education">Education / Awareness</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Location</label>
+              <input type="text" id="jobLocation" class="form-control form-control-modern"
+                     placeholder="Exact location (shown to the matched helper)" required>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea id="jobDescription" class="form-control form-control-modern" rows="3"
+                      placeholder="Describe what needs to be done, time window, and any requirements."
+                      required></textarea>
+            <div class="form-text text-muted small">Public posts show approximate distance; share exact directions and contact details only in task chat.</div>
+          </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="jobDuration">Time commitment</label>
+              <input type="text" id="jobDuration" class="form-control form-control-modern"
+                     maxlength="100" placeholder="e.g., One hour, Saturday morning">
+            </div>
+
+          <div class="mb-3">
+            <label class="form-label">Reward / Value (optional)</label>
+            <input type="number" id="jobValue" class="form-control form-control-modern"
+                   min="0" placeholder="e.g., 0 for voluntary">
+            <div class="form-text text-muted small">
+              This can represent a stipend amount or points; leave 0 for fully voluntary tasks.
+            </div>
+          </div>
+
+          <div class="alert alert-warning-soft small mb-3">
+            <i class="fas fa-triangle-exclamation me-2"></i>
+            Do not include personal passwords, OTPs, or sensitive banking information in jobs.
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-accent">
+              <i class="fas fa-paper-plane me-2"></i>Post Job
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+       <!-- Resources Page -->
+<section id="resources" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Emergency Knowledge</span>
+    <h2 class="section-title">
+      <i class="fas fa-briefcase-medical me-2"></i>Emergency & Community Resources
+    </h2>
+  </div>
+
+  <!-- Top search + filter -->
+  <div class="card-modern mb-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-6">
+        <div class="input-group">
+          <span class="input-group-text form-control-modern">
+            <i class="fas fa-search"></i>
+          </span>
+          <input type="text"
+                 id="resourcesSearchInput"
+                 class="form-control form-control-modern"
+                 placeholder="Search resources by name, address, or type...">
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <select id="resourcesTypeFilter" class="form-select form-control-modern">
+          <option value="">All Resource Types</option>
+          <option value="Hospital">Hospital</option>
+          <option value="Shelter">Shelter</option>
+          <option value="Food / Supplies">Food / Supplies</option>
+          <option value="Police">Police / Law</option>
+          <option value="Fire">Fire Service</option>
+          <option value="Ambulance">Ambulance</option>
+          <option value="RAB">RAB / Security</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="col-lg-2 d-grid">
+        <button class="btn btn-primary btn-modern" id="resourcesSearchBtn">
+          Search
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- National emergency hotlines -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card-modern text-center h-100">
+        <div class="mb-2"><i class="fas fa-shield-alt fa-2x text-primary"></i></div>
+        <h6 class="mb-1">Police / 999</h6>
+        <p class="small text-muted mb-3">
+          Law enforcement and national emergency line.
+        </p>
+        <a href="tel:999" class="btn btn-outline-primary btn-sm w-100 mb-2">
+          <i class="fas fa-phone-alt me-1"></i>Dial Now
+        </a>
+        <button class="btn btn-outline-light btn-xs w-100" data-emergency-query="police station near me">
+          <i class="fas fa-map-marker-alt me-1"></i>Nearby Stations
+        </button>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card-modern text-center h-100">
+        <div class="mb-2"><i class="fas fa-fire-extinguisher fa-2x text-danger"></i></div>
+        <h6 class="mb-1">Fire Service / 101</h6>
+        <p class="small text-muted mb-3">
+          Firefighting, rescue, and accident response.
+        </p>
+        <a href="tel:101" class="btn btn-outline-danger btn-sm w-100 mb-2">
+          <i class="fas fa-phone-alt me-1"></i>Dial Now
+        </a>
+        <button class="btn btn-outline-light btn-xs w-100" data-emergency-query="fire station near me">
+          <i class="fas fa-map-marker-alt me-1"></i>Nearby Stations
+        </button>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card-modern text-center h-100">
+        <div class="mb-2"><i class="fas fa-ambulance fa-2x text-success"></i></div>
+        <h6 class="mb-1">Ambulance / 102</h6>
+        <p class="small text-muted mb-3">
+          Emergency medical transport and services.
+        </p>
+        <a href="tel:102" class="btn btn-outline-success btn-sm w-100 mb-2">
+          <i class="fas fa-phone-alt me-1"></i>Dial Now
+        </a>
+        <button class="btn btn-outline-light btn-xs w-100" data-emergency-query="hospital near me">
+          <i class="fas fa-map-marker-alt me-1"></i>Nearby Hospitals
+        </button>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="card-modern text-center h-100">
+        <div class="mb-2"><i class="fas fa-user-shield fa-2x text-warning"></i></div>
+        <h6 class="mb-1">RAB / 104</h6>
+        <p class="small text-muted mb-3">
+          Rapid Action Battalion for critical security.
+        </p>
+        <a href="tel:104" class="btn btn-outline-warning btn-sm w-100 mb-2">
+          <i class="fas fa-phone-alt me-1"></i>Dial Now
+        </a>
+        <button class="btn btn-outline-light btn-xs w-100" data-emergency-query="RAB camp near me">
+          <i class="fas fa-map-marker-alt me-1"></i>View Locations
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Available resources list + controls -->
+  <div class="card-modern">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="d-flex align-items-center">
+        <i class="fas fa-list-ul me-2"></i>
+        <h5 class="mb-0">Available Resources</h5>
+        <span class="badge bg-primary-soft ms-2" id="resourcesCountBadge">Loading...</span>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-light btn-sm" id="resourcesRefreshBtn">
+          <i class="fas fa-rotate-right me-1"></i>Refresh
+        </button>
+        <button class="btn btn-outline-light btn-sm" id="resourcesShowOnMapBtn">
+          <i class="fas fa-map-marked-alt me-1"></i>Show on Map
+        </button>
+      </div>
+    </div>
+    <div id="resourcesList">
+      <div class="text-muted small">Loading...</div>
+    </div>
+  </div>
+</section>
+
+
+        <!-- Profile Page -->
+<section id="profile" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Your Space</span>
+    <h2 class="section-title">Profile &amp; Activity</h2>
+  </div>
+
+  <div class="row g-4">
+    <!-- LEFT: Profile card -->
+    <div class="col-lg-4">
+      <div class="card-modern profile-card">
+        <div class="profile-avatar">
+          <!-- Initials fallback -->
+          <span id="profileInitials">U</span>
+          <!-- Real image when uploaded -->
+          <img id="profileAvatarImage"
+               src=""
+               alt="Profile"
+               class="profile-avatar-img d-none">
+        </div>
+
+        <h4 id="profileName">User Name</h4>
+        <p id="profileRole" class="text-muted small">Role</p>
+        <p id="profileEmail" class="small text-break">email@example.com</p>
+
+        <button class="btn btn-outline-light btn-sm mt-2" id="editProfileBtn">
+          <i class="fas fa-user-pen me-1"></i>Edit Profile
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT: Recent Activity -->
+<div class="col-lg-8">
+  <div class="card-modern h-100">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <h5 class="mb-1">
+          <i class="fas fa-stream me-2"></i>Recent Activity
+        </h5>
+        <div class="small text-soft">
+          Latest requests, jobs and system updates linked to your account.
+        </div>
+      </div>
+      <span class="badge bg-primary-soft d-none" id="activityCountBadge">0 new</span>
+    </div>
+
+    <div id="recentActivityList" class="activity-timeline small">
+      <!-- filled by profile.js -->
+    </div>
+  </div>
+</div>
+
+
+  <!-- EDIT PROFILE PANEL (hidden by default, toggled by Edit Profile button) -->
+  <div id="profileEditWrapper"
+       class="card-modern mt-4 d-none"
+       data-profile-edit-wrapper>
+    <div class="card-header">
+      <h5 class="mb-0">Edit Profile</h5>
+    </div>
+    <div class="card-body">
+      <form id="profileEditForm" data-profile-edit-form>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Full Name</label>
+            <input type="text"
+                   id="profileNameInput"
+                   class="form-control"
+                   placeholder="Your name">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phone</label>
+            <input type="text"
+                   id="profilePhoneInput"
+                   class="form-control"
+                   placeholder="Phone number">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Skills</label>
+            <input type="text"
+                   id="profileSkillsInput"
+                   class="form-control"
+                   placeholder="e.g. First aid, Driving">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Availability</label>
+            <input type="text"
+                   id="profileAvailabilityInput"
+                   class="form-control"
+                   placeholder="Weekends, evenings, etc.">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Profile Picture</label>
+            <input type="file"
+                   id="profileImageInput"
+                   class="form-control"
+                   accept="image/*">
+            <div class="form-text">JPEG/PNG, a few MB max.</div>
+          </div>
+        </div>
+
+        <div class="mt-4 d-flex justify-content-end gap-2">
+          <button type="button"
+                  class="btn btn-outline-secondary"
+                  onclick="document.getElementById('profileEditWrapper').classList.add('d-none');">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary-modern">
+            <i class="fas fa-save me-1"></i>Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+
+    <!-- Admin Page -->
+<section id="admin-dashboard" class="page-section container-fluid py-4" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Admin View</span>
+    <h2 class="section-title">Emergency Operations Center</h2>
+    <p class="section-subtitle">
+      Monitor incidents, volunteers, resources, and communication from one place.
+    </p>
+  </div>
+
+  <!-- SUMMARY CARDS -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="text-muted mb-1">Open Cases</h6>
+            <div class="h3 mb-0" id="adminOpenCasesCount">0</div>
+            <div class="small text-success" id="adminOpenCasesTrend">+0 since yesterday</div>
+          </div>
+          <i class="fas fa-clipboard-list fa-2x text-primary"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="text-muted mb-1">Active Volunteers</h6>
+            <div class="h3 mb-0" id="adminActiveVolunteersCount">0</div>
+            <div class="small text-success" id="adminActiveVolunteersTrend">+0 online</div>
+          </div>
+          <i class="fas fa-people-group fa-2x text-success"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="text-muted mb-1">Critical Alerts</h6>
+            <div class="h3 mb-0" id="adminCriticalAlertsCount">0</div>
+            <div class="small text-danger">Auto-escalated to authorities</div>
+          </div>
+          <i class="fas fa-triangle-exclamation fa-2x text-danger"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="text-muted mb-1">Resources Deployed</h6>
+            <div class="h3 mb-0" id="adminResourcesDeployedCount">0</div>
+            <div class="small text-muted">vehicles / teams / kits</div>
+          </div>
+          <i class="fas fa-truck-medical fa-2x text-info"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN ROW -->
+  <div class="row g-3">
+    <!-- Incoming requests -->
+    <div class="col-xl-8">
+      <div class="card-modern h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="mb-0"><i class="fas fa-list-ul me-2"></i>Incoming Requests</h5>
+          <div>
+            <button class="btn btn-outline-light btn-sm me-2" id="adminRefreshBtn">
+              <i class="fas fa-rotate-right me-1"></i>Refresh
+            </button>
+            <button class="btn btn-outline-light btn-sm">
+              <i class="fas fa-file-export me-1"></i>Export
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-modern table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Case ID</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Location</th>
+                <th>Assigned To</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="adminIncomingRequestsBody">
+              <!-- rows injected from admin.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right side: system alerts + quick analytics -->
+    <div class="col-xl-4">
+      <div class="card-modern mb-3">
+        <h5 class="mb-3"><i class="fas fa-bell me-2"></i>System Alerts</h5>
+        <div id="adminSystemAlertsList" class="small">
+          <!-- volunteer applications etc -->
+        </div>
+      </div>
+
+      <div class="card-modern mb-3">
+        <h5 class="mb-2"><i class="fas fa-user-clock me-2"></i>Pilot access applications</h5>
+        <p class="small text-muted">Approve no more than 50 active members. Public visitors can browse without an account.</p>
+        <div id="adminPilotApplicationsList" class="small">Loading pilot applications…</div>
+      </div>
+
+      <div class="card-modern mb-3">
+        <h5 class="mb-3"><i class="fas fa-shield-halved me-2"></i>Safety reports</h5>
+        <div id="adminModerationReportsList" class="small">Loading reports…</div>
+      </div>
+
+      <div class="card-modern">
+        <h5 class="mb-3"><i class="fas fa-chart-line me-2"></i>Quick Analytics</h5>
+        <div id="adminQuickAnalyticsBody" class="small">
+          <!-- filled from admin.js -->
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+       <!-- Chat Page -->
+<section id="chat" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Stay Connected</span>
+    <h2 class="section-title"><i class="fas fa-comments me-2"></i>Chat</h2>
+    <p class="section-subtitle mb-0">
+      Send quick messages to volunteers, neighbours, and responders. Simple one-to-one chat with emoji support.
+    </p>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: conversations + nearby users -->
+    <div class="col-lg-4">
+      <div class="card-modern mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="mb-0"><i class="fas fa-comment-dots me-2"></i>Conversations</h5>
+          <button class="btn btn-sm btn-outline-light" id="chatNewBtn">
+            <i class="fas fa-plus me-1"></i>New
+          </button>
+        </div>
+        <div id="chatConversationsList" class="chat-conversations-list small">
+          <div class="text-muted small py-3 text-center">No conversations yet.</div>
+        </div>
+      </div>
+
+      <div class="card-modern">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="mb-0"><i class="fas fa-location-arrow me-2"></i>Nearby users (within 10 km)</h6>
+          <button class="btn btn-xs btn-outline-light" id="chatNearbyRefreshBtn">
+            <i class="fas fa-rotate-right"></i>
+          </button>
+        </div>
+        <div id="chatNearbyList" class="small">
+          <div class="text-muted small py-2">Loading nearby users…</div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">
+          Nearby users are based on your saved location. You can update it from the Settings or Map page.
+        </p>
+      </div>
+    </div>
+
+    <!-- Right: active chat -->
+    <div class="col-lg-8">
+      <div class="card-modern h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <h5 class="mb-0" id="chatCurrentTitle">No conversation selected</h5>
+            <div class="small text-muted" id="chatCurrentSubtitle">
+              Select a conversation or start a new one from the left.
+            </div>
+          </div>
+        </div>
+
+        <!-- Messages area -->
+        <div id="chatMessagesList"
+             class="flex-grow-1 border rounded-3 mb-3 p-3 small overflow-auto"
+             style="min-height:260px; max-height:420px;">
+          <div class="text-muted small text-center mt-4" id="chatEmptyState">
+            Start chatting once you select a conversation.
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="chat-composer">
+          <div class="input-group">
+            <button class="btn btn-outline-light" type="button" id="chatEmojiToggle">
+              <span>😊</span>
+            </button>
+            <input type="text"
+                   id="chatMessageInput"
+                   class="form-control form-control-modern"
+                   placeholder="Type a message… (Press Enter to send)">
+            <button class="btn btn-accent" type="button" id="chatSendBtn">
+              <i class="fas fa-paper-plane me-1"></i>Send
+            </button>
+          </div>
+
+          <!-- Simple emoji picker -->
+          <div id="chatEmojiPanel"
+               class="mt-2 p-2 border rounded-3 bg-dark small"
+               style="display:none; max-height:120px; overflow:auto;">
+            <!-- filled by chat.js -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Legacy Feedback Page (redirects into Settings) -->
+<section id="feedback" class="page-section container py-5" style="display:none;">
+  <div class="card-modern text-center">
+    <h4 class="mb-2"><i class="fas fa-comment-dots me-2"></i>Feedback has moved</h4>
+    <p class="small text-muted mb-3">
+      Feedback is now part of the Settings page. You can manage preferences and send feedback from one place.
+    </p>
+    <button class="btn btn-accent" id="openSettingsFeedbackBtn">
+      <i class="fas fa-gear me-1"></i>Open Settings
+    </button>
+  </div>
+</section>
+
+
+<!-- Settings Page (now includes Feedback) -->
+<section id="settings" class="page-section container py-5" style="display:none;">
+  <div class="section-header mb-4">
+    <span class="section-kicker">Preferences</span>
+    <h2 class="section-title"><i class="fas fa-gear me-2"></i>Settings</h2>
+    <p class="section-subtitle mb-0">
+      Control how UNITY AID uses your location, notifications, and appearance – and send quick feedback to the team.
+    </p>
+  </div>
+
+  <div class="row g-4">
+    <!-- LEFT: Preferences -->
+    <div class="col-lg-6">
+      <form id="settingsPreferencesForm" class="card-modern">
+        <!-- Account summary -->
+        <h5 class="mb-3"><i class="fas fa-user-circle me-2"></i>Account</h5>
+        <div class="mb-3">
+          <div class="small text-muted">Signed in as</div>
+          <div class="fw-semibold" id="settingsUserName">Guest</div>
+          <div class="small text-muted" id="settingsUserEmail">Not signed in</div>
+          <div class="small text-muted" id="settingsUserRole"></div>
+        </div>
+
+        <hr class="border-secondary">
+
+        <!-- Privacy & location -->
+        <h5 class="mb-2"><i class="fas fa-location-arrow me-2"></i>Privacy & Location</h5>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="settingsShowOnMap">
+          <label class="form-check-label" for="settingsShowOnMap">
+            Show my approximate location on the public map
+          </label>
+        </div>
+        <p class="small text-muted mb-3">
+          When enabled, volunteers can see an approximate pin near your area (never your exact address).
+        </p>
+
+        <hr class="border-secondary">
+
+        <!-- Notifications -->
+        <h5 class="mb-2"><i class="fas fa-bell me-2"></i>Notifications</h5>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="settingsNotifyEmail">
+          <label class="form-check-label" for="settingsNotifyEmail">
+            Email notifications for new requests and updates
+          </label>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="settingsNotifyPush">
+          <label class="form-check-label" for="settingsNotifyPush">
+            In-app notifications (bell icon)
+          </label>
+        </div>
+        <p class="small text-muted mb-3">Email alerts are not available yet. We’ll only show updates inside the app.</p>
+
+        <hr class="border-secondary">
+
+        <h5 class="mb-2"><i class="fas fa-location-dot me-2"></i>Nearby matching</h5>
+        <p class="small text-muted">Save your device location privately to see approximate distances to opportunities. Your exact coordinates are never shown to the public.</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-outline-light btn-sm" id="saveMyLocationBtn">
+            <i class="fas fa-location-crosshairs me-1"></i>Save my current location
+          </button>
+          <button type="button" class="btn btn-outline-light btn-sm" id="clearMyLocationBtn">
+            Remove saved location
+          </button>
+        </div>
+        <div id="settingsLocationMessage" class="small mb-3" aria-live="polite"></div>
+
+        <hr class="border-secondary">
+
+        <h5 class="mb-2"><i class="fas fa-user-shield me-2"></i>People you’ve blocked</h5>
+        <p class="small text-muted">Blocked people can’t start new chats with you or appear in your nearby list.</p>
+        <div id="blockedUsersList" class="small mb-3">
+          <div class="text-muted">Load your blocked people from settings.</div>
+        </div>
+
+        <hr class="border-secondary">
+
+        <!-- Appearance -->
+        <h5 class="mb-2"><i class="fas fa-moon me-2"></i>Appearance</h5>
+        <div class="mb-3">
+          <label class="form-label" for="settingsTheme">Theme</label>
+          <select id="settingsTheme" class="form-select form-control-modern">
+            <option value="system">Match system</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+          <div class="small text-muted mt-1">
+            Theme preference is stored in this browser only.
+          </div>
+        </div>
+
+        <!-- Safety report dialog -->
+        <div class="modal fade" id="safetyReportModal" tabindex="-1" aria-labelledby="safetyReportTitle" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content modal-modern">
+              <div class="modal-header">
+                <h5 class="modal-title" id="safetyReportTitle"><i class="fas fa-flag me-2"></i>Report a safety concern</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form id="safetyReportForm">
+                <div class="modal-body">
+                  <p class="small text-muted">Reports are sent to the moderation team. If anyone is in immediate danger, contact local emergency services.</p>
+                  <label class="form-label" for="safetyReportReason">What’s the concern?</label>
+                  <select id="safetyReportReason" class="form-select form-control-modern" required>
+                    <option value="">Choose a reason</option>
+                    <option value="unsafe">Unsafe or misleading request</option>
+                    <option value="harassment">Harassment or abusive behavior</option>
+                    <option value="scam">Possible scam or impersonation</option>
+                    <option value="privacy">Privacy concern</option>
+                    <option value="other">Something else</option>
+                  </select>
+                  <label class="form-label mt-3" for="safetyReportDetails">Details <span class="text-muted">(optional)</span></label>
+                  <textarea id="safetyReportDetails" class="form-control form-control-modern" rows="3" maxlength="1000"
+                            placeholder="Share only the information needed for a review."></textarea>
+                  <div id="safetyReportMessage" class="small mt-2" aria-live="polite"></div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-accent" id="safetyReportSubmitBtn">Send report</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4">
+          <button type="button" id="settingsTestNotificationBtn" class="btn btn-outline-light btn-sm">
+            <i class="fas fa-bell me-1"></i>Test notification
+          </button>
+          <button type="submit" class="btn btn-accent">
+            <i class="fas fa-save me-1"></i>Save Settings
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- RIGHT: Feedback INSIDE settings -->
+    <div class="col-lg-6">
+      <form id="settingsFeedbackForm" class="card-modern">
+        <h5 class="mb-2"><i class="fas fa-comment-dots me-2"></i>Feedback</h5>
+        <p class="small text-muted">
+          Help us improve UNITY AID. Share your experience, issues, or suggestions.
+        </p>
+
+        <div class="mb-3">
+          <label class="form-label">Name (optional)</label>
+          <input type="text" id="feedbackName" class="form-control form-control-modern"
+                 placeholder="Your name">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Email (optional)</label>
+          <input type="email" id="feedbackEmail" class="form-control form-control-modern"
+                 placeholder="Email address for follow-up">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Your feedback</label>
+          <textarea id="feedbackMessage" rows="4"
+                    class="form-control form-control-modern"
+                    placeholder="Describe your experience or suggestion"></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label d-block">Rating</label>
+          <div id="feedbackRatingStars" class="mb-1">
+            <!-- stars built by JS -->
+          </div>
+          <div class="small text-muted" id="feedbackRatingLabel">Excellent</div>
+          <input type="hidden" id="feedbackRating" value="5">
+        </div>
+
+        <button type="submit" class="btn btn-accent w-100">
+          <i class="fas fa-paper-plane me-1"></i>Send Feedback
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+
+        <!-- Change Role Modal -->
+        <div class="modal fade" id="changeRoleModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-sm modal-dialog-centered">
+                <div class="modal-content modal-glass">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title">
+                            <i class="fas fa-user-gear me-2"></i>Change Role
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">
+                            Select how you want to use UNITY AID. Your dashboard and available actions will adjust
+                            accordingly.
+                        </p>
+                        <select id="changeRoleSelect" class="form-select form-control-modern mb-3">
+                            <option value="victim">Victim</option>
+                            <option value="volunteer">Volunteer</option>
+                            <option value="ngo">NGO / Organization</option>
+                            <option value="donor">Donor</option>
+                            <option value="admin">Government / Admin</option>
+                        </select>
+                        <button class="btn btn-primary-modern w-100" id="confirmChangeRole">
+                            <i class="fas fa-check me-1"></i>Apply Role
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Authentication Modal -->
+        <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content modal-solid">
+                    <div class="modal-body p-4">
+                        <div class="row g-0">
+                            <div class="col-md-5 d-none d-md-flex align-items-center">
+                                <div class="auth-visual">
+                                    <h5>UNITY AID</h5>
+                                    <p>Log in or register to coordinate requests, tasks, and impact.</p>
+                                    <ul class="small">
+                                        <li>Role-based dashboards</li>
+                                        <li>Secure communication</li>
+                                        <li>Verified NGOs</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-7">
+                                <button type="button" class="btn-close ms-auto mb-2" data-bs-dismiss="modal"
+                                    aria-label="Close"></button>
+                                <h5 class="mb-3">Welcome back</h5>
+                                <p id="authApprovalNotice" class="small text-muted mb-3">
+                                  Explore UNITY AID freely. Creating an account requires administrator approval; the pilot is limited to 50 active members.
+                                </p>
+                                <form id="authForm">
+                                    <div class="mb-3 d-none" id="authNameField">
+                                        <label class="form-label" for="authName">Your name</label>
+                                        <input type="text" id="authName" class="form-control"
+                                            maxlength="120" autocomplete="name" placeholder="How should we address you?">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="authEmail">Email</label>
+                                        <input type="email" id="authEmail" class="form-control"
+                                            maxlength="191" autocomplete="email" placeholder="you@example.com" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="authPassword">Password</label>
+                                        <input type="password" id="authPassword" class="form-control"
+                                            autocomplete="current-password"
+                                            placeholder="Your password" required>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="rememberMe">
+                                            <label class="form-check-label small" for="rememberMe">Remember me</label>
+                                        </div>
+                                        <a href="#" class="small text-muted">Forgot password?</a>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary-modern w-100 mb-2" id="loginButton">
+                                        <i class="fas fa-sign-in-alt me-1"></i>Log In
+                                    </button>
+                                    <button type="button" class="btn btn-outline-dark w-100" id="registerSwitch">
+                                        <i class="fas fa-user-plus me-1"></i>Create new account
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast container -->
+        <div class="position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+            <div id="globalToast" class="toast text-bg-dark border-0" role="alert" aria-live="assertive"
+                aria-atomic="true">
+                <div class="toast-header">
+                    <strong class="me-auto" id="toastTitle">Notification</strong>
+                    <small id="toastTime">Just now</small>
+                    <button type="button" class="btn-close btn-close-white ms-2 mb-1" data-bs-dismiss="toast"
+                        aria-label="Close"></button>
+                </div>
+                <div class="toast-body" id="toastBody">
+                    This is a sample toast message.
+                </div>
+            </div>
+        </div>
+
+    </div> <!-- /app-shell -->
+
+    <div class="modal fade" id="emergencyContactsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-0">
+      <div class="modal-header border-0">
+        <h5 class="modal-title"><i class="fas fa-phone-alt me-2"></i>Emergency Contacts</h5>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <p class="small text-muted">
+          These numbers are for Bangladesh. Always call 999 first in emergencies.
+        </p>
+        <ul id="emergencyContactsList" class="list-group list-group-flush small"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Location Picker Modal -->
+<div class="modal fade" id="locationPickerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content bg-dark border-0">
+      <div class="modal-header border-0">
+        <h5 class="modal-title">
+          <i class="fas fa-map-marker-alt me-2"></i>Pick Location on Map
+        </h5>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div id="locationPickerMap" style="width:100%; height:400px;"></div>
+      </div>
+      <div class="modal-footer border-0">
+        <small class="text-muted me-auto">
+          Click on the map to set your exact location.
+        </small>
+        <button type="button" class="btn btn-outline-light"
+                data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary-modern"
+                id="locationPickerConfirmBtn">
+          Use This Location
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NGO Onboarding Modal -->
+<div class="modal fade" id="ngoOnboardingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-0">
+      <div class="modal-header border-0">
+        <h5 class="modal-title">
+          <i class="fas fa-building me-2"></i>NGO Onboarding
+        </h5>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small">
+          UNITY AID supports verified NGOs with an organization workspace.
+        </p>
+        <ol class="small">
+          <li>Your NGO admin creates an official organization account.</li>
+          <li>They submit basic documents for verification.</li>
+          <li>Once approved, they can invite team members and volunteers.</li>
+          <li>Cases can then be routed directly to your NGO team.</li>
+        </ol>
+        <p class="small text-muted mb-0">
+          This flow is a placeholder for now – you can extend it later with a dedicated NGO signup form.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    <!-- Main Application Script -->
+<script src="js/main.js"></script>
+<script src="js/safety.js"></script>
+<script src="js/home.js"></script>
+<script src="js/request-help.js"></script>
+<script src="js/offer-help.js"></script>
+<script src="js/jobs.js"></script>
+<script src="js/resources.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/feedback.js"></script>
+<script src="js/notifications.js"></script>
+<script src="js/admin.js"></script>  <!-- IMPORTANT -->
+<script src="js/map.js"></script>
+
+
+    <!-- Optional: small inline initializer to start notifications and other post-load tasks -->
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          if (window.updateAuthUI) updateAuthUI();
+
+          // start notification polling if module present
+          if (window.notifications && typeof window.notifications.start === 'function') {
+            window.notifications.start();
+          }
+
+          // load current page data (main.js defines loadPageData)
+          if (typeof loadPageData === 'function') {
+            loadPageData((window.appState && window.appState.currentPage) ? window.appState.currentPage : 'home');
+          }
+        } catch (e) {
+          console.error('App init error', e);
+        }
+      });
+    </script>
+
+    </body>
+</html>

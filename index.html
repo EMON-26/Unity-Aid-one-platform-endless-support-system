@@ -11,9 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="css/style.css">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/system.css?v=13">
+    <link rel="stylesheet" href="css/system.css?v=14">
 
 </head>
 
@@ -1003,47 +1003,56 @@
       <form id="profileEditForm" data-profile-edit-form>
         <div class="row g-3">
           <div class="col-md-6">
-            <label class="form-label">Full Name</label>
+            <label class="form-label" for="profileNameInput">Full Name</label>
             <input type="text"
                    id="profileNameInput"
-                   class="form-control"
-                   placeholder="Your name">
+                   class="form-control form-control-modern"
+                   placeholder="Your name"
+                   maxlength="120"
+                   required>
           </div>
           <div class="col-md-6">
-            <label class="form-label">Phone</label>
+            <label class="form-label" for="profilePhoneInput">Phone</label>
             <input type="text"
                    id="profilePhoneInput"
-                   class="form-control"
-                   placeholder="Phone number">
+                   class="form-control form-control-modern"
+                   placeholder="Phone number"
+                   maxlength="32">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Skills</label>
+            <label class="form-label" for="profileSkillsInput">Skills</label>
             <input type="text"
                    id="profileSkillsInput"
-                   class="form-control"
+                   class="form-control form-control-modern"
                    placeholder="e.g. First aid, Driving">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Availability</label>
+            <label class="form-label" for="profileAvailabilityInput">Availability</label>
             <input type="text"
                    id="profileAvailabilityInput"
-                   class="form-control"
-                   placeholder="Weekends, evenings, etc.">
+                   class="form-control form-control-modern"
+                   placeholder="Weekends, evenings, etc."
+                   maxlength="100">
           </div>
           <div class="col-md-6">
-            <label class="form-label">Profile Picture</label>
+            <label class="form-label" for="profileImageInput">Profile Picture</label>
             <input type="file"
                    id="profileImageInput"
-                   class="form-control"
-                   accept="image/*">
-            <div class="form-text">JPEG/PNG, a few MB max.</div>
-          </div>
+                   class="form-control form-control-modern"
+                   accept="image/jpeg,image/png,image/webp,image/gif">
+              <div class="form-text text-muted">JPG, PNG, WEBP, or GIF; maximum 8 MB.</div>
+              <div id="profileImagePreview" class="d-none mt-2">
+                <img id="profileImagePreviewImg" src="" alt="New profile picture preview" width="72" height="72" class="rounded-circle object-fit-cover">
+                <span class="small text-muted ms-2">New picture preview</span>
+              </div>
+            </div>
         </div>
 
+        <div id="profileEditMessage" class="small mt-3" role="status" aria-live="polite"></div>
         <div class="mt-4 d-flex justify-content-end gap-2">
           <button type="button"
-                  class="btn btn-outline-secondary"
-                  onclick="document.getElementById('profileEditWrapper').classList.add('d-none');">
+                  class="btn btn-outline-light"
+                  id="cancelProfileEditBtn">
             Cancel
           </button>
           <button type="submit" class="btn btn-primary-modern">

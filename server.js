@@ -430,20 +430,37 @@ app.delete('/api/user/location', requireAuth, async (req, res) => {
 app.put('/api/user/profile', requireAuth, imageUpload('profile_image'), async (req, res) => {
   try {
     const uid = req.authPayload.id;
-    const { name, phone, skills, availability } = req.body || {};
+    const body = req.body || {};
     let profile_image = null;
     if (req.file) profile_image = '/uploads/' + path.basename(req.file.path);
 
     const updates = [];
     const params = [];
+    const fields = [
+      { key: 'name', column: 'name', maxLength: 120, required: true },
+      { key: 'phone', column: 'phone', maxLength: 32 },
+      { key: 'skills', column: 'skills', maxLength: 16000 },
+      { key: 'availability', column: 'availability', maxLength: 100 }
+    ];
 
-    if (name) { updates.push('name = ?'); params.push(name); }
-    if (phone) { updates.push('phone = ?'); params.push(phone); }
-    if (skills) { updates.push('skills = ?'); params.push(skills); }
-    if (availability) { updates.push('availability = ?'); params.push(availability); }
+    for (const field of fields) {
+      if (!Object.prototype.hasOwnProperty.call(body, field.key)) continue;
+      const value = typeof body[field.key] === 'string' ? body[field.key].trim() : '';
+      if (field.required && !value) {
+        return res.status(400).json({ error: 'Name is required.' });
+      }
+      if (value.length > field.maxLength) {
+        return res.status(400).json({ error: `${field.key} must be ${field.maxLength} characters or fewer.` });
+      }
+      updates.push(`${field.column} = ?`);
+      params.push(value || null);
+    }
+
     if (profile_image) { updates.push('profile_image = ?'); params.push(profile_image); }
 
-    if (updates.length === 0) return res.json({ message: 'No changes' });
+    if (updates.length === 0) {
+      return res.status(400).json({ error: 'No profile changes were submitted.' });
+    }
 
     params.push(uid);
     await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE user_id = ?`, params);

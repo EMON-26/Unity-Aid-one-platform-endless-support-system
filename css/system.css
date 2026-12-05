@@ -503,6 +503,18 @@ body[data-theme="dark"] .sidebar-note {
   font-size: 9px;
 }
 
+.site-footer-credits {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.site-footer-credits > span {
+  color: var(--system-muted);
+}
+
 .site-footer-safety {
   margin-top: 10px;
   color: var(--system-muted);

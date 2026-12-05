@@ -40,6 +40,37 @@ body[data-theme="light"] {
   text-rendering: optimizeLegibility;
 }
 
+html:lang(bn) body {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", "DM Sans", Inter, system-ui, sans-serif;
+}
+
+html:lang(bn) body h1,
+html:lang(bn) body h2,
+html:lang(bn) body h3,
+html:lang(bn) body h4,
+html:lang(bn) body h5,
+html:lang(bn) body h6,
+html:lang(bn) body .hero-title,
+html:lang(bn) body .section-title {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", "DM Sans", Inter, system-ui, sans-serif;
+}
+
+.btn-language-toggle {
+  min-width: 62px;
+  border: 1px solid var(--system-line);
+  border-radius: 999px;
+  color: var(--system-brand-strong);
+  background: var(--system-panel);
+  font-weight: 700;
+}
+
+.btn-language-toggle:hover,
+.btn-language-toggle:focus-visible {
+  border-color: var(--system-brand);
+  color: var(--system-brand-strong);
+  background: var(--system-brand-soft);
+}
+
 body[data-theme="dark"] {
   color-scheme: dark;
   --system-bg: #171622;

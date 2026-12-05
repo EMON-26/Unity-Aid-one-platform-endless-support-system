@@ -285,7 +285,7 @@
     state.currentChatId = String(chatId);
     state.currentTitle = title || 'Conversation';
     if (conversationChanged) state.messageKeys = null;
-    setThreadHeader(state.currentTitle, 'Private one-to-one conversation');
+    setThreadHeader(state.currentTitle, 'Private one-to-one conversation', true);
     if (input) input.value = state.drafts.get(state.currentChatId) || '';
     setComposerEnabled(true);
     renderConversations();
@@ -324,7 +324,7 @@
       const data = await fetchAPI(`/chat/${encodeURIComponent(chatId)}/messages`);
       if (requestId !== state.messageRequest || String(state.currentChatId) !== String(chatId)) return;
       const messages = Array.isArray(data && data.messages) ? data.messages : [];
-      setThreadHeader(state.currentTitle || 'Conversation', 'Private one-to-one conversation');
+      setThreadHeader(state.currentTitle || 'Conversation', 'Private one-to-one conversation', true);
       const messageKeys = messages.map((message) => JSON.stringify([
         message.id || '',
         message.created_at || '',
@@ -404,10 +404,14 @@
     }).join('');
   }
 
-  function setThreadHeader(title, subtitle) {
+  function setThreadHeader(title, subtitle, titleIsUserGenerated = false) {
     const titleElement = document.getElementById('chatCurrentTitle');
     const subtitleElement = document.getElementById('chatCurrentSubtitle');
-    if (titleElement) titleElement.textContent = title;
+    if (titleElement) {
+      if (titleIsUserGenerated) titleElement.setAttribute('data-no-translate', '');
+      else titleElement.removeAttribute('data-no-translate');
+      titleElement.textContent = title;
+    }
     if (subtitleElement) subtitleElement.textContent = subtitle;
     const avatar = document.getElementById('chatThreadAvatar');
     if (avatar) avatar.textContent = getInitials(title);

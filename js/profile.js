@@ -1,5 +1,8 @@
 // js/profile.js – Profile summary + recent activity timeline
 
+let profileUser = null;
+let profileImagePreviewUrl = null;
+
 async function loadProfilePage() {
   if (!authToken) {
     showToast("Login required", "Please log in to view your profile.");
@@ -7,8 +10,12 @@ async function loadProfilePage() {
     return;
   }
 
-  // show profile section
-  showPageSection("profile");
+  profileUser = profileUser || currentUser;
+  initProfileEditor();
+  if (profileUser) {
+    renderProfileSummary(profileUser);
+    populateProfileForm(profileUser);
+  }
 
   try {
     await Promise.all([
@@ -36,11 +43,192 @@ async function loadProfileSummary() {
 
     if (!user) return;
 
-    nameEl.textContent = user.name || "";
-    emailEl.textContent = user.email || "";
-    roleEl.textContent = user.role || "User";
+    profileUser = user;
+    renderProfileSummary(user);
+    populateProfileForm(user);
   } catch (err) {
     console.error("Profile summary error:", err);
+  }
+}
+
+function renderProfileSummary(user) {
+  const name = user.name || "";
+  const nameEl = document.getElementById("profileName");
+  const emailEl = document.getElementById("profileEmail");
+  const roleEl = document.getElementById("profileRole");
+  const initialsEl = document.getElementById("profileInitials");
+  const imageEl = document.getElementById("profileAvatarImage");
+
+  if (nameEl) nameEl.textContent = name;
+  if (emailEl) emailEl.textContent = user.email || "";
+  if (roleEl) roleEl.textContent = user.role || "User";
+
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "U";
+  if (initialsEl) initialsEl.textContent = initials;
+
+  const image = user.profile_image || user.profileImage;
+  if (imageEl) {
+    if (image) {
+      imageEl.src = image;
+      imageEl.classList.remove("d-none");
+      if (initialsEl) initialsEl.classList.add("d-none");
+    } else {
+      imageEl.removeAttribute("src");
+      imageEl.classList.add("d-none");
+      if (initialsEl) initialsEl.classList.remove("d-none");
+    }
+    imageEl.onerror = () => {
+      imageEl.classList.add("d-none");
+      if (initialsEl) initialsEl.classList.remove("d-none");
+    };
+  }
+}
+
+function populateProfileForm(user) {
+  const fields = {
+    profileNameInput: user.name,
+    profilePhoneInput: user.phone,
+    profileSkillsInput: user.skills,
+    profileAvailabilityInput: user.availability
+  };
+
+  Object.entries(fields).forEach(([id, value]) => {
+    const input = document.getElementById(id);
+    if (input) input.value = value || "";
+  });
+}
+
+function initProfileEditor() {
+  const form = document.getElementById("profileEditForm");
+  const wrapper = document.getElementById("profileEditWrapper");
+  const editButton = document.getElementById("editProfileBtn");
+  const cancelButton = document.getElementById("cancelProfileEditBtn");
+  const imageInput = document.getElementById("profileImageInput");
+  const message = document.getElementById("profileEditMessage");
+
+  if (!form || !wrapper) return;
+
+  if (editButton && !editButton.dataset.bound) {
+    editButton.addEventListener("click", () => {
+      populateProfileForm(profileUser || currentUser || {});
+      if (imageInput) imageInput.value = "";
+      clearProfileImagePreview();
+      if (message) message.textContent = "";
+      wrapper.classList.remove("d-none");
+      document.getElementById("profileNameInput")?.focus();
+    });
+    editButton.dataset.bound = "1";
+  }
+
+  if (cancelButton && !cancelButton.dataset.bound) {
+    cancelButton.addEventListener("click", () => {
+      form.reset();
+      clearProfileImagePreview();
+      if (message) message.textContent = "";
+      wrapper.classList.add("d-none");
+    });
+    cancelButton.dataset.bound = "1";
+  }
+
+  if (imageInput && !imageInput.dataset.bound) {
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files && imageInput.files[0];
+      const imagePreview = document.getElementById("profileImagePreview");
+      const imagePreviewImg = document.getElementById("profileImagePreviewImg");
+      if (!file || !imagePreview || !imagePreviewImg) {
+        clearProfileImagePreview();
+        return;
+      }
+
+      clearProfileImagePreview();
+      profileImagePreviewUrl = URL.createObjectURL(file);
+      imagePreviewImg.src = profileImagePreviewUrl;
+      imagePreview.classList.remove("d-none");
+    });
+    imageInput.dataset.bound = "1";
+  }
+
+  if (!form.dataset.bound) {
+    form.addEventListener("submit", saveProfile);
+    form.dataset.bound = "1";
+  }
+}
+
+function clearProfileImagePreview() {
+  const imagePreview = document.getElementById("profileImagePreview");
+  const imagePreviewImg = document.getElementById("profileImagePreviewImg");
+  if (profileImagePreviewUrl) URL.revokeObjectURL(profileImagePreviewUrl);
+  profileImagePreviewUrl = null;
+  if (imagePreviewImg) imagePreviewImg.removeAttribute("src");
+  if (imagePreview) imagePreview.classList.add("d-none");
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const message = document.getElementById("profileEditMessage");
+  const name = document.getElementById("profileNameInput")?.value.trim() || "";
+
+  if (!name) {
+    if (message) {
+      message.textContent = "Please enter your name.";
+      message.className = "small text-danger mt-3";
+    }
+    document.getElementById("profileNameInput")?.focus();
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("name", name);
+  formData.append("phone", document.getElementById("profilePhoneInput")?.value.trim() || "");
+  formData.append("skills", document.getElementById("profileSkillsInput")?.value.trim() || "");
+  formData.append("availability", document.getElementById("profileAvailabilityInput")?.value.trim() || "");
+
+  const image = document.getElementById("profileImageInput")?.files?.[0];
+  if (image) formData.append("profile_image", image);
+
+  if (submitButton) submitButton.disabled = true;
+  if (message) {
+    message.textContent = "Saving your profile…";
+    message.className = "small text-muted mt-3";
+  }
+
+  try {
+    const response = await fetchAPI("/user/profile", { method: "PUT", body: formData });
+    if (!response || !response.user) throw new Error("The server did not return the updated profile.");
+
+    profileUser = response.user;
+    const updatedUser = {
+      ...(window.currentUser || currentUser || {}),
+      ...response.user,
+      profileImage: response.user.profile_image || response.user.profileImage
+    };
+    if (typeof setAuth === "function") setAuth(authToken, updatedUser);
+    else {
+      currentUser = updatedUser;
+      window.currentUser = updatedUser;
+      localStorage.setItem("unityAidUser", JSON.stringify(updatedUser));
+    }
+
+    renderProfileSummary(profileUser);
+    populateProfileForm(profileUser);
+    clearProfileImagePreview();
+    if (message) {
+      message.textContent = "Your profile has been updated.";
+      message.className = "small text-success mt-3";
+    }
+    if (typeof populateSettingsAccountSummary === "function") populateSettingsAccountSummary();
+    showToast("Profile updated", "Your profile changes have been saved.");
+  } catch (error) {
+    console.error("Profile update error:", error);
+    if (message) {
+      message.textContent = error.message || "Could not save your profile. Please try again.";
+      message.className = "small text-danger mt-3";
+    }
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
 }
 

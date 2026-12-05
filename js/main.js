@@ -270,19 +270,20 @@ function isAdminUser() {
          (currentUser.role === 'Admin' || currentUser.role === 'Government');
 }
 
-function showPageSection(pageId) {
+function showPageSection(pageId, options = {}) {
+  let redirectToHome = false;
+
   // 1) Guard the admin dashboard route
   if (pageId === 'admin-dashboard' && !isAdminUser()) {
     // non-admin trying to open admin – send them home instead
     showToast('Access denied', 'The admin panel is only available for admin accounts.');
     pageId = 'home';
+    redirectToHome = true;
   }
 
-  // 2) keep URL hash in sync
-  try {
-    window.location.hash = pageId;
-  } catch (e) {
-    // ignore
+  // Keep the hash route without triggering the browser's fragment scroll.
+  if ((options.updateHistory !== false || redirectToHome) && window.location.hash !== `#${pageId}`) {
+    window.history.pushState({ pageId }, '', `#${pageId}`);
   }
 
   // 3) show only the selected main section
@@ -290,14 +291,17 @@ function showPageSection(pageId) {
   sections.forEach(sec => {
     sec.style.display = (sec.id === pageId) ? '' : 'none';
   });
+  window.scrollTo(0, 0);
+  window.setTimeout(() => window.scrollTo(0, 0), 0);
 
   appState.currentPage = pageId;
 
   // 4) update navbar active state
   updateActiveNav(pageId);
+  updateWorkspaceHeading(pageId);
 
   const navCollapse = document.getElementById('navbarNav');
-  if (window.innerWidth < 992 && navCollapse && navCollapse.classList.contains('show') && window.bootstrap) {
+  if (window.innerWidth < 1200 && navCollapse && navCollapse.classList.contains('show') && window.bootstrap) {
     bootstrap.Collapse.getOrCreateInstance(navCollapse).hide();
   }
 
@@ -323,6 +327,27 @@ function updateActiveNav(pageId) {
       link.removeAttribute('aria-current');
     }
   });
+}
+
+function updateWorkspaceHeading(pageId) {
+  const pageLabels = {
+    home: ['OVERVIEW', 'Community, together.'],
+    'request-help': ['ASK FOR HELP', 'Let your community know what you need.'],
+    'offer-help': ['GIVE HELP', 'Your time and skills can make a difference.'],
+    jobs: ['COMMUNITY TASKS', 'Find a practical way to show up.'],
+    resources: ['LOCAL RESOURCES', 'Useful support, close to home.'],
+    profile: ['MY ACTIVITY', 'Your community impact, all in one place.'],
+    'admin-dashboard': ['ADMIN WORKSPACE', 'Community operations and safety.'],
+    chat: ['MESSAGES', 'Coordinate support with your community.'],
+    feedback: ['FEEDBACK', 'Help us make this community better.'],
+    settings: ['SETTINGS', 'Make UNITY AID work for you.']
+  };
+  const [breadcrumb, title] = pageLabels[pageId] || pageLabels.home;
+  const breadcrumbEl = document.getElementById('workspaceBreadcrumb');
+  const titleEl = document.getElementById('workspaceTitle');
+
+  if (breadcrumbEl) breadcrumbEl.textContent = breadcrumb;
+  if (titleEl) titleEl.textContent = title;
 }
 
 function loadPageData(pageId) {
@@ -377,19 +402,25 @@ function handleInitialRoute() {
 
 function bindNavLinks() {
   document.addEventListener('click', (e) => {
-    const link = e.target.closest('a.nav-link');
+    const link = e.target.closest('a.nav-link, a.navbar-brand.logo');
     if (!link) return;
     const href = link.getAttribute('href') || '';
     if (!href.startsWith('#')) return;
     e.preventDefault();
     const id = href.slice(1);
-    window.location.hash = `#${id}`;
+    showPageSection(id);
   });
 
   window.addEventListener('hashchange', () => {
     const hash = window.location.hash || '#home';
     const id = hash.replace('#', '') || 'home';
-    showPageSection(id);
+    if (id !== appState.currentPage) showPageSection(id, { updateHistory: false });
+  });
+
+  window.addEventListener('popstate', () => {
+    const hash = window.location.hash || '#home';
+    const id = hash.replace('#', '') || 'home';
+    if (id !== appState.currentPage) showPageSection(id, { updateHistory: false });
   });
 }
 
@@ -408,6 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAuthModal();
   bindNavLinks();
   handleInitialRoute();
+  window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });
 
   // bind logout button
   const logoutBtn = document.getElementById('logoutBtn');

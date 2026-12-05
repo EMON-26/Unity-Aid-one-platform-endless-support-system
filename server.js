@@ -430,20 +430,37 @@ app.delete('/api/user/location', requireAuth, async (req, res) => {
 app.put('/api/user/profile', requireAuth, imageUpload('profile_image'), async (req, res) => {
   try {
     const uid = req.authPayload.id;
-    const { name, phone, skills, availability } = req.body || {};
+    const body = req.body || {};
     let profile_image = null;
     if (req.file) profile_image = '/uploads/' + path.basename(req.file.path);
 
     const updates = [];
     const params = [];
+    const fields = [
+      { key: 'name', column: 'name', maxLength: 120, required: true },
+      { key: 'phone', column: 'phone', maxLength: 32 },
+      { key: 'skills', column: 'skills', maxLength: 16000 },
+      { key: 'availability', column: 'availability', maxLength: 100 }
+    ];
 
-    if (name) { updates.push('name = ?'); params.push(name); }
-    if (phone) { updates.push('phone = ?'); params.push(phone); }
-    if (skills) { updates.push('skills = ?'); params.push(skills); }
-    if (availability) { updates.push('availability = ?'); params.push(availability); }
+    for (const field of fields) {
+      if (!Object.prototype.hasOwnProperty.call(body, field.key)) continue;
+      const value = typeof body[field.key] === 'string' ? body[field.key].trim() : '';
+      if (field.required && !value) {
+        return res.status(400).json({ error: 'Name is required.' });
+      }
+      if (value.length > field.maxLength) {
+        return res.status(400).json({ error: `${field.key} must be ${field.maxLength} characters or fewer.` });
+      }
+      updates.push(`${field.column} = ?`);
+      params.push(value || null);
+    }
+
     if (profile_image) { updates.push('profile_image = ?'); params.push(profile_image); }
 
-    if (updates.length === 0) return res.json({ message: 'No changes' });
+    if (updates.length === 0) {
+      return res.status(400).json({ error: 'No profile changes were submitted.' });
+    }
 
     params.push(uid);
     await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE user_id = ?`, params);
@@ -1822,13 +1839,24 @@ app.get('/api/chat/conversations', requireAuth, async (req, res) => {
     const [rows] = await pool.query(
       `SELECT 
          chat_id, 
-         title,
+         COALESCE(NULLIF(c.title, ''), CASE WHEN c.participant1 = ? THEN u2.name ELSE u1.name END) AS title,
+         latest.text AS last_message,
+         latest.created_at AS last_message_at,
          (SELECT COUNT(*) 
           FROM chat_messages m 
           WHERE m.chat_id = c.chat_id 
             AND m.read = 0 
             AND m.receiver_id = ?) AS unread
        FROM chat_conversations c 
+       INNER JOIN users u1 ON u1.user_id = c.participant1
+       INNER JOIN users u2 ON u2.user_id = c.participant2
+       LEFT JOIN chat_messages latest ON latest.message_id = (
+         SELECT m2.message_id
+         FROM chat_messages m2
+         WHERE m2.chat_id = c.chat_id
+         ORDER BY m2.created_at DESC, m2.message_id DESC
+         LIMIT 1
+       )
        WHERE (c.participant1 = ? OR c.participant2 = ?)
          AND NOT EXISTS (
            SELECT 1 FROM blocked_users b
@@ -1836,7 +1864,7 @@ app.get('/api/chat/conversations', requireAuth, async (req, res) => {
               OR (b.blocked_user_id = ? AND b.user_id = IF(c.participant1 = ?, c.participant2, c.participant1))
          )
        ORDER BY c.updated_at DESC`,
-      [uid, uid, uid, uid, uid, uid, uid]
+      [uid, uid, uid, uid, uid, uid, uid, uid]
     );
     res.json({ conversations: rows });
   } catch (err) {

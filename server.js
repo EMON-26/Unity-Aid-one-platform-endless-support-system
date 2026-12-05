@@ -1822,13 +1822,24 @@ app.get('/api/chat/conversations', requireAuth, async (req, res) => {
     const [rows] = await pool.query(
       `SELECT 
          chat_id, 
-         title,
+         COALESCE(NULLIF(c.title, ''), CASE WHEN c.participant1 = ? THEN u2.name ELSE u1.name END) AS title,
+         latest.text AS last_message,
+         latest.created_at AS last_message_at,
          (SELECT COUNT(*) 
           FROM chat_messages m 
           WHERE m.chat_id = c.chat_id 
             AND m.read = 0 
             AND m.receiver_id = ?) AS unread
        FROM chat_conversations c 
+       INNER JOIN users u1 ON u1.user_id = c.participant1
+       INNER JOIN users u2 ON u2.user_id = c.participant2
+       LEFT JOIN chat_messages latest ON latest.message_id = (
+         SELECT m2.message_id
+         FROM chat_messages m2
+         WHERE m2.chat_id = c.chat_id
+         ORDER BY m2.created_at DESC, m2.message_id DESC
+         LIMIT 1
+       )
        WHERE (c.participant1 = ? OR c.participant2 = ?)
          AND NOT EXISTS (
            SELECT 1 FROM blocked_users b
@@ -1836,7 +1847,7 @@ app.get('/api/chat/conversations', requireAuth, async (req, res) => {
               OR (b.blocked_user_id = ? AND b.user_id = IF(c.participant1 = ?, c.participant2, c.participant1))
          )
        ORDER BY c.updated_at DESC`,
-      [uid, uid, uid, uid, uid, uid, uid]
+      [uid, uid, uid, uid, uid, uid, uid, uid]
     );
     res.json({ conversations: rows });
   } catch (err) {

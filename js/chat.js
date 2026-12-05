@@ -1,56 +1,76 @@
-// js/chat.js – Simple one-to-one chat with emoji + nearby users
+// One-to-one community messaging with conversation search and polling.
 
 (function () {
   const state = {
     currentChatId: null,
+    currentTitle: '',
+    conversations: [],
+    drafts: new Map(),
+    activeFilter: 'all',
+    search: '',
     pollingTimer: null,
+    messageRequest: 0,
+    messageKeys: null,
+    sending: false
   };
 
   const EMOJIS = [
     '😀', '😁', '😂', '🤣', '😊', '😍', '😢', '😭',
     '😡', '👍', '🙏', '💪', '❤️', '🔥', '🎉', '✔️'
   ];
+  const MAX_MESSAGE_LENGTH = 4000;
 
-  // Public entry point used by main.js
   function loadChatPage() {
+    bindChatEventsOnce();
+    buildEmojiPanel();
+    updateComposer();
+
     if (!authToken) {
-      // not logged in – show simple message
-      const msgList = document.getElementById('chatMessagesList');
-      const title = document.getElementById('chatCurrentTitle');
-      const sub = document.getElementById('chatCurrentSubtitle');
-      if (title) title.textContent = 'Please log in to use chat';
-      if (sub) sub.textContent = 'Chat is available for logged-in users only.';
-      if (msgList) {
-        msgList.innerHTML =
-          '<div class="text-muted small text-center mt-4">Log in to start chatting.</div>';
+      stopMessagePolling();
+      state.currentChatId = null;
+      state.messageKeys = null;
+      state.conversations = [];
+      renderConversations();
+      renderChatNotice('Sign in to message your community', 'Chat is available to signed-in members.');
+      setThreadHeader('Sign in required', 'Sign in to start or continue a conversation.');
+      setComposerEnabled(false);
+      const nearbyList = document.getElementById('chatNearbyList');
+      const refreshNearby = document.getElementById('chatNearbyRefreshBtn');
+      const messageList = document.getElementById('chatMessagesList');
+      if (nearbyList) nearbyList.innerHTML = '<div class="chat-list-state">Sign in to discover community members nearby.</div>';
+      if (refreshNearby) refreshNearby.disabled = true;
+      if (messageList) {
+        messageList.innerHTML = `
+          <div class="chat-thread-empty">
+            <span class="chat-thread-empty-icon"><i class="fas fa-lock" aria-hidden="true"></i></span>
+            <strong>Sign in to start messaging.</strong>
+            <span>Private conversations are available to signed-in community members.</span>
+          </div>
+        `;
       }
       return;
     }
 
-    bindChatEventsOnce();
-    buildEmojiPanel();
+    const refreshNearby = document.getElementById('chatNearbyRefreshBtn');
+    if (refreshNearby) refreshNearby.disabled = false;
     loadConversations();
     loadNearbyUsers();
-
-    // if we had a chat already selected earlier, reload its messages
     if (state.currentChatId) {
       loadMessages(state.currentChatId);
+      startMessagePolling(state.currentChatId);
     }
   }
 
   function bindChatEventsOnce() {
-    const newBtn = document.getElementById('chatNewBtn');
-    if (newBtn && !newBtn.dataset.bound) {
-      newBtn.addEventListener('click', () => {
-        // easiest: prompt for user ID or email is complex;
-        // we encourage using the Nearby list to start chats.
-        showToast(
-          'Tip',
-          'Select someone from Nearby users to start a conversation, or click an existing chat on the left.'
-        );
-      });
-      newBtn.dataset.bound = '1';
-    }
+    const newButton = document.getElementById('chatNewBtn');
+    const emptyNewButton = document.getElementById('chatEmptyNewBtn');
+    [newButton, emptyNewButton].forEach((button) => {
+      if (!button || button.dataset.bound) return;
+      button.addEventListener('click', focusNearbyPeople);
+      button.dataset.bound = '1';
+    });
+
+    bindSettingsLink(document);
 
     const refreshNearby = document.getElementById('chatNearbyRefreshBtn');
     if (refreshNearby && !refreshNearby.dataset.bound) {
@@ -58,281 +78,541 @@
       refreshNearby.dataset.bound = '1';
     }
 
-    const sendBtn = document.getElementById('chatSendBtn');
-    if (sendBtn && !sendBtn.dataset.bound) {
-      sendBtn.addEventListener('click', sendCurrentMessage);
-      sendBtn.dataset.bound = '1';
+    const sendButton = document.getElementById('chatSendBtn');
+    if (sendButton && !sendButton.dataset.bound) {
+      sendButton.addEventListener('click', sendCurrentMessage);
+      sendButton.dataset.bound = '1';
     }
 
     const input = document.getElementById('chatMessageInput');
     if (input && !input.dataset.bound) {
-      input.addEventListener('keyup', (e) => {
-        if (e.key === 'Enter') {
+      input.addEventListener('input', handleComposerInput);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
           sendCurrentMessage();
         }
       });
       input.dataset.bound = '1';
     }
 
+    const searchInput = document.getElementById('chatConversationSearch');
+    if (searchInput && !searchInput.dataset.bound) {
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value.trim().toLocaleLowerCase();
+        renderConversations();
+      });
+      searchInput.dataset.bound = '1';
+    }
+
+    const conversationList = document.getElementById('chatConversationsList');
+    if (conversationList && !conversationList.dataset.bound) {
+      conversationList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-chat-id]');
+        if (!button) return;
+        const conversation = state.conversations.find((item) => String(item.chat_id) === button.dataset.chatId);
+        if (conversation) openConversation(conversation.chat_id, conversation.title || 'Conversation');
+      });
+      conversationList.dataset.bound = '1';
+    }
+
+    document.querySelectorAll('[data-chat-filter]').forEach((button) => {
+      if (button.dataset.bound) return;
+      button.addEventListener('click', () => {
+        state.activeFilter = button.dataset.chatFilter;
+        updateConversationFilters();
+        renderConversations();
+      });
+      button.dataset.bound = '1';
+    });
+
     const emojiToggle = document.getElementById('chatEmojiToggle');
     if (emojiToggle && !emojiToggle.dataset.bound) {
       emojiToggle.addEventListener('click', () => {
         const panel = document.getElementById('chatEmojiPanel');
         if (!panel) return;
-        panel.style.display = panel.style.display === 'none' ? '' : 'none';
+        panel.hidden = !panel.hidden;
+        emojiToggle.setAttribute('aria-expanded', String(!panel.hidden));
       });
       emojiToggle.dataset.bound = '1';
     }
+
+    if (!document.documentElement.dataset.chatEmojiBound) {
+      document.addEventListener('click', (event) => {
+        const panel = document.getElementById('chatEmojiPanel');
+        const toggle = document.getElementById('chatEmojiToggle');
+        if (!panel || panel.hidden || panel.contains(event.target) || (toggle && toggle.contains(event.target))) return;
+        panel.hidden = true;
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const panel = document.getElementById('chatEmojiPanel');
+        const toggle = document.getElementById('chatEmojiToggle');
+        if (!panel || panel.hidden) return;
+        panel.hidden = true;
+        if (toggle) {
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.focus();
+        }
+      });
+      document.documentElement.dataset.chatEmojiBound = 'true';
+    }
+  }
+
+  function focusNearbyPeople() {
+    const nearby = document.getElementById('chatNearbyHeading');
+    if (nearby) {
+      nearby.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const refreshButton = document.getElementById('chatNearbyRefreshBtn');
+      if (refreshButton) refreshButton.focus({ preventScroll: true });
+    }
+    showToast('Start a conversation', 'Choose a nearby community member to open a private chat.');
   }
 
   function buildEmojiPanel() {
     const panel = document.getElementById('chatEmojiPanel');
     if (!panel || panel.dataset.built) return;
 
-    panel.innerHTML = EMOJIS.map(e => `
-      <button type="button" class="btn btn-sm btn-outline-light me-1 mb-1" data-emoji="${e}">
-        ${e}
-      </button>
-    `).join('');
-
-    panel.querySelectorAll('[data-emoji]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const emoji = btn.getAttribute('data-emoji');
+    panel.replaceChildren();
+    EMOJIS.forEach((emoji) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chat-emoji-option';
+      button.textContent = emoji;
+      button.setAttribute('aria-label', `Add ${emoji}`);
+      button.addEventListener('click', () => {
         const input = document.getElementById('chatMessageInput');
-        if (!input) return;
-        input.value = (input.value || '') + emoji;
+        if (!input || input.disabled) return;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        input.setRangeText(emoji, start, end, 'end');
+        updateComposer();
+        panel.hidden = true;
+        const toggle = document.getElementById('chatEmojiToggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
         input.focus();
       });
+      panel.appendChild(button);
     });
-
-    panel.dataset.built = '1';
+    panel.dataset.built = 'true';
   }
 
-  /* -------------------- Conversations -------------------- */
-
   async function loadConversations() {
-    const listEl = document.getElementById('chatConversationsList');
-    if (!listEl) return;
+    const list = document.getElementById('chatConversationsList');
+    if (!list) return;
 
-    listEl.innerHTML = '<div class="text-muted small py-3 text-center">Loading…</div>';
-
+    list.innerHTML = '<div class="chat-list-state"><span class="chat-loader"></span> Loading conversations…</div>';
     try {
       const data = await fetchAPI('/chat/conversations');
-      const convs = (data && data.conversations) || [];
-
-      if (!convs.length) {
-        listEl.innerHTML =
-          '<div class="text-muted small py-3 text-center">No conversations yet.</div>';
-        return;
-      }
-
-      listEl.innerHTML = convs
-        .map(c => `
-          <button class="btn btn-outline-light btn-sm w-100 text-start mb-2"
-                  data-chat-id="${c.chat_id}">
-            <div class="d-flex justify-content-between">
-              <span>${escapeHtml(c.title || 'Conversation')}</span>
-              ${c.unread ? `<span class="badge bg-primary-soft">${c.unread}</span>` : ''}
-            </div>
-          </button>
-        `)
-        .join('');
-
-      listEl.querySelectorAll('[data-chat-id]').forEach(btn => {
-        if (btn.dataset.bound) return;
-        btn.addEventListener('click', () => {
-          const chatId = btn.getAttribute('data-chat-id');
-          openConversation(chatId, btn.textContent.trim());
-        });
-        btn.dataset.bound = '1';
-      });
-    } catch (err) {
-      console.error('Load conversations error:', err);
-      listEl.innerHTML =
-        '<div class="text-muted small py-3 text-center">Could not load conversations.</div>';
+      state.conversations = Array.isArray(data && data.conversations) ? data.conversations : [];
+      renderConversations();
+    } catch (error) {
+      console.error('Load conversations error:', error);
+      state.conversations = [];
+      renderChatNotice('Could not load conversations', 'Check your connection and try again.', true);
     }
+  }
+
+  function renderConversations() {
+    const list = document.getElementById('chatConversationsList');
+    if (!list) return;
+
+    const unreadTotal = state.conversations.reduce((total, item) => total + Math.max(0, Number(item.unread) || 0), 0);
+    const unreadCount = document.getElementById('chatUnreadTotal');
+    if (unreadCount) unreadCount.textContent = unreadTotal > 99 ? '99+' : String(unreadTotal);
+    updateConversationFilters();
+
+    const filtered = state.conversations.filter((conversation) => {
+      const title = String(conversation.title || 'Conversation');
+      const matchesSearch = !state.search || title.toLocaleLowerCase().includes(state.search);
+      const matchesFilter = state.activeFilter !== 'unread' || Number(conversation.unread) > 0;
+      return matchesSearch && matchesFilter;
+    });
+
+    if (!filtered.length) {
+      const message = state.conversations.length
+        ? state.activeFilter === 'unread' && !state.search
+          ? 'You’re all caught up. No unread conversations.'
+          : 'No conversations match that search.'
+        : 'Your conversations will appear here when you connect with someone.';
+      list.innerHTML = `<div class="chat-list-state">${escapeHtml(message)}</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map((conversation) => {
+      const chatId = String(conversation.chat_id);
+      const title = String(conversation.title || 'Conversation');
+      const unread = Math.max(0, Number(conversation.unread) || 0);
+      const initials = getInitials(title);
+      const lastMessage = String(conversation.last_message || '').replace(/\s+/g, ' ').trim();
+      const preview = lastMessage || (unread ? 'Unread messages waiting' : 'Private conversation');
+      const time = formatConversationTime(conversation.last_message_at);
+      const selected = String(state.currentChatId) === chatId;
+      return `
+        <button type="button" class="chat-conversation-item${selected ? ' is-active' : ''}${unread ? ' has-unread' : ''}"
+                data-chat-id="${escapeHtml(chatId)}" data-chat-title="${escapeHtml(title)}"
+                aria-current="${selected ? 'true' : 'false'}">
+          <span class="chat-conversation-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+          <span class="chat-conversation-copy">
+            <span class="chat-conversation-heading">
+              <span class="chat-conversation-title">${escapeHtml(title)}</span>
+              ${time ? `<time class="chat-conversation-time">${escapeHtml(time)}</time>` : ''}
+            </span>
+            <span class="chat-conversation-preview">${escapeHtml(preview)}</span>
+          </span>
+          ${unread ? `<span class="chat-conversation-unread" aria-label="${unread} unread messages">${unread > 99 ? '99+' : unread}</span>` : ''}
+        </button>
+      `;
+    }).join('');
+  }
+
+  function updateConversationFilters() {
+    document.querySelectorAll('[data-chat-filter]').forEach((button) => {
+      const selected = button.dataset.chatFilter === state.activeFilter;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
   }
 
   function openConversation(chatId, title) {
-    state.currentChatId = chatId;
+    if (!chatId) return;
+    const conversationChanged = String(state.currentChatId) !== String(chatId);
+    const input = document.getElementById('chatMessageInput');
+    if (input && state.currentChatId && String(state.currentChatId) !== String(chatId)) {
+      state.drafts.set(String(state.currentChatId), input.value);
+    }
+    state.currentChatId = String(chatId);
+    state.currentTitle = title || 'Conversation';
+    if (conversationChanged) state.messageKeys = null;
+    setThreadHeader(state.currentTitle, 'Private one-to-one conversation');
+    if (input) input.value = state.drafts.get(state.currentChatId) || '';
+    setComposerEnabled(true);
+    renderConversations();
 
-    const titleEl = document.getElementById('chatCurrentTitle');
-    const subEl = document.getElementById('chatCurrentSubtitle');
-    const emptyState = document.getElementById('chatEmptyState');
-
-    if (titleEl) titleEl.textContent = title || 'Conversation';
-    if (subEl) subEl.textContent = 'Messages are private between you and the other participant.';
-    if (emptyState) emptyState.style.display = 'none';
-
-    // clear existing messages and load
-    const msgList = document.getElementById('chatMessagesList');
-    if (msgList) msgList.innerHTML = '<div class="text-muted small mt-3 text-center">Loading…</div>';
-
-    loadMessages(chatId);
-
-    // simple polling every 5 seconds
-    if (state.pollingTimer) clearInterval(state.pollingTimer);
-    state.pollingTimer = setInterval(() => loadMessages(chatId, true), 5000);
+    const messageList = document.getElementById('chatMessagesList');
+    if (messageList && conversationChanged) {
+      messageList.innerHTML = '<div class="chat-list-state"><span class="chat-loader"></span> Loading messages…</div>';
+    }
+    loadMessages(state.currentChatId);
+    startMessagePolling(state.currentChatId);
   }
 
-  /* -------------------- Messages -------------------- */
+  function startMessagePolling(chatId) {
+    stopMessagePolling();
+    state.pollingTimer = setInterval(() => {
+      if (appState.currentPage === 'chat' && String(state.currentChatId) === String(chatId)) {
+        loadMessages(chatId, true);
+      }
+    }, 5000);
+  }
+
+  function stopMessagePolling() {
+    if (!state.pollingTimer) return;
+    clearInterval(state.pollingTimer);
+    state.pollingTimer = null;
+  }
 
   async function loadMessages(chatId, silent) {
     if (!chatId) return;
-    const msgList = document.getElementById('chatMessagesList');
-    if (!msgList) return;
+    const list = document.getElementById('chatMessagesList');
+    if (!list) return;
+    const requestId = ++state.messageRequest;
+    const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 100;
 
     try {
       const data = await fetchAPI(`/chat/${encodeURIComponent(chatId)}/messages`);
-      const messages = (data && data.messages) || [];
-
-      if (!messages.length) {
-        msgList.innerHTML =
-          '<div class="text-muted small mt-4 text-center">No messages yet. Say hello 👋</div>';
-        return;
+      if (requestId !== state.messageRequest || String(state.currentChatId) !== String(chatId)) return;
+      const messages = Array.isArray(data && data.messages) ? data.messages : [];
+      setThreadHeader(state.currentTitle || 'Conversation', 'Private one-to-one conversation');
+      const messageKeys = messages.map((message) => JSON.stringify([
+        message.id || '',
+        message.created_at || '',
+        Boolean(message.from_me),
+        message.text || ''
+      ]));
+      const changed = !state.messageKeys || messageKeys.length !== state.messageKeys.length ||
+        messageKeys.some((key, index) => key !== state.messageKeys[index]);
+      if (changed) {
+        const previousKeys = state.messageKeys || [];
+        const appended = previousKeys.length > 0 && messageKeys.length > previousKeys.length &&
+          previousKeys.every((key, index) => key === messageKeys[index]);
+        renderMessages(messages);
+        state.messageKeys = messageKeys;
+        if (silent && appended) announceIncomingMessages(messages.slice(previousKeys.length));
+        if (wasNearBottom || !silent) list.scrollTop = list.scrollHeight;
       }
-
-      msgList.innerHTML = messages
-        .map(m => {
-          const side = m.from_me ? 'end' : 'start';
-          const bubbleClass = m.from_me ? 'bg-primary text-white' : 'bg-dark';
-          const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString() : '';
-
-          return `
-            <div class="d-flex justify-content-${side} mb-2">
-              <div class="px-3 py-2 rounded-3 ${bubbleClass}" style="max-width:75%;">
-                <div class="small">${escapeHtml(m.text || '')}</div>
-                <div class="small text-muted mt-1" style="font-size:0.7rem;">${timeStr}</div>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-
-      msgList.scrollTop = msgList.scrollHeight;
-    } catch (err) {
+      if (!silent) loadConversations();
+    } catch (error) {
       if (!silent) {
-        console.error('Load messages error:', err);
+        console.error('Load messages error:', error);
+        list.innerHTML = `<div class="chat-list-state chat-list-error">${escapeHtml(error.message || 'Could not load messages. Try again.')}</div>`;
+      } else if (String(state.currentChatId) === String(chatId)) {
+        const subtitle = document.getElementById('chatCurrentSubtitle');
+        if (subtitle) subtitle.textContent = 'Connection interrupted. Retrying…';
       }
     }
+  }
+
+  function announceIncomingMessages(messages) {
+    const incoming = messages.filter((message) => !message.from_me);
+    if (!incoming.length) return;
+    const latest = incoming[incoming.length - 1];
+    const announcement = document.getElementById('chatMessageAnnouncement');
+    if (announcement) {
+      announcement.textContent = `New message from ${state.currentTitle || 'your neighbor'}: ${latest.text || ''}`;
+    }
+  }
+
+  function renderMessages(messages) {
+    const list = document.getElementById('chatMessagesList');
+    if (!list) return;
+
+    if (!messages.length) {
+      list.innerHTML = `
+        <div class="chat-thread-empty">
+          <span class="chat-thread-empty-icon"><i class="fas fa-handshake-angle" aria-hidden="true"></i></span>
+          <strong>This is the start of your conversation.</strong>
+          <span>Send a friendly message to coordinate with your neighbor.</span>
+        </div>
+      `;
+      return;
+    }
+
+    let previousDay = '';
+    list.innerHTML = messages.map((message) => {
+      const timestamp = message.created_at ? new Date(message.created_at) : null;
+      const validTimestamp = timestamp && !Number.isNaN(timestamp.getTime());
+      const day = validTimestamp ? timestamp.toLocaleDateString() : '';
+      const separator = day && day !== previousDay
+        ? `<div class="chat-date-divider"><span>${escapeHtml(day)}</span></div>`
+        : '';
+      previousDay = day || previousDay;
+      const own = Boolean(message.from_me);
+      const time = validTimestamp
+        ? timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        : '';
+      return `
+        ${separator}
+        <article class="chat-message-row${own ? ' is-mine' : ' is-theirs'}">
+          <div class="chat-message-bubble">
+            <p>${escapeHtml(message.text || '')}</p>
+            ${time ? `<time datetime="${timestamp.toISOString()}">${escapeHtml(time)}</time>` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function setThreadHeader(title, subtitle) {
+    const titleElement = document.getElementById('chatCurrentTitle');
+    const subtitleElement = document.getElementById('chatCurrentSubtitle');
+    if (titleElement) titleElement.textContent = title;
+    if (subtitleElement) subtitleElement.textContent = subtitle;
+    const avatar = document.getElementById('chatThreadAvatar');
+    if (avatar) avatar.textContent = getInitials(title);
+  }
+
+  function setComposerEnabled(enabled) {
+    const input = document.getElementById('chatMessageInput');
+    const sendButton = document.getElementById('chatSendBtn');
+    const emojiButton = document.getElementById('chatEmojiToggle');
+    if (input) input.disabled = !enabled;
+    if (sendButton) sendButton.disabled = !enabled;
+    if (emojiButton) emojiButton.disabled = !enabled;
+    updateComposer();
+  }
+
+  function updateComposer() {
+    const input = document.getElementById('chatMessageInput');
+    const sendButton = document.getElementById('chatSendBtn');
+    const characterCount = document.getElementById('chatCharacterCount');
+    if (!input) return;
+    const length = input.value.length;
+    if (characterCount) characterCount.textContent = `${length.toLocaleString()} / ${MAX_MESSAGE_LENGTH.toLocaleString()}`;
+    if (sendButton) sendButton.disabled = input.disabled || state.sending || !input.value.trim();
+  }
+
+  function handleComposerInput() {
+    const input = document.getElementById('chatMessageInput');
+    if (input && state.currentChatId) state.drafts.set(String(state.currentChatId), input.value);
+    updateComposer();
   }
 
   async function sendCurrentMessage() {
     if (!state.currentChatId) {
-      showToast('No conversation', 'Select a conversation or start one from Nearby users.');
+      showToast('Choose a conversation', 'Select a conversation or start one with someone nearby.');
       return;
     }
 
     const input = document.getElementById('chatMessageInput');
     if (!input) return;
+    const text = input.value.trim();
+    if (!text || state.sending) return;
 
-    const text = (input.value || '').trim();
-    if (!text) return;
-
+    state.sending = true;
+    updateComposer();
+    const chatId = state.currentChatId;
     try {
-      await fetchAPI(`/chat/${encodeURIComponent(state.currentChatId)}/messages`, {
+      await fetchAPI(`/chat/${encodeURIComponent(chatId)}/messages`, {
         method: 'POST',
         body: JSON.stringify({ text })
       });
-
-      input.value = '';
-      loadMessages(state.currentChatId);
-      loadConversations(); // refresh unread counts
-    } catch (err) {
-      console.error('Send message error:', err);
-      showToast('Error', err.message || 'Failed to send message.');
+      if (String(state.currentChatId) === String(chatId)) {
+        input.value = '';
+        state.drafts.delete(String(chatId));
+        updateComposer();
+        await loadMessages(chatId);
+      } else {
+        state.drafts.delete(String(chatId));
+      }
+      await loadConversations();
+    } catch (error) {
+      console.error('Send message error:', error);
+      showToast('Message not sent', error.message || 'Check your connection and try again.');
+    } finally {
+      state.sending = false;
+      updateComposer();
     }
   }
 
-  /* -------------------- Nearby users -------------------- */
-
   async function loadNearbyUsers() {
-    const listEl = document.getElementById('chatNearbyList');
-    if (!listEl) return;
+    const list = document.getElementById('chatNearbyList');
+    const refreshButton = document.getElementById('chatNearbyRefreshBtn');
+    if (!list) return;
 
-    listEl.innerHTML = '<div class="text-muted small py-2">Loading nearby users…</div>';
-
+    if (refreshButton) refreshButton.classList.add('is-loading');
+    list.innerHTML = '<div class="chat-list-state"><span class="chat-loader"></span> Finding community members nearby…</div>';
     try {
       const data = await fetchAPI('/users/nearby?radiusKm=10');
       if (data && data.reason === 'no_location') {
-        listEl.innerHTML =
-          '<div class="text-muted small py-2">Your location is not set. Update it in Settings or from the Map page.</div>';
-        return;
-      }
-
-      const users = (data && data.users) || [];
-
-      if (!users.length) {
-        listEl.innerHTML =
-          '<div class="text-muted small py-2">No nearby users found within 10 km.</div>';
-        return;
-      }
-
-      listEl.innerHTML = users
-        .map(u => `
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <div>
-              <div class="small fw-semibold">${escapeHtml(u.name || 'User')}</div>
-              <div class="small text-muted">
-                ${escapeHtml(u.role || 'Community member')} • ${Number.isFinite(Number(u.distance_km)) ? Number(u.distance_km).toFixed(1) + ' km away' : ''}
-              </div>
-            </div>
-            <div class="d-flex gap-1">
-              <button class="btn btn-xs btn-outline-light" data-nearby-user="${escapeHtml(u.id)}">Chat</button>
-              <button class="btn btn-xs btn-outline-light" data-block-user="${escapeHtml(u.id)}" aria-label="Block ${escapeHtml(u.name || 'this person')}">
-                <i class="fas fa-ban"></i>
-              </button>
-              <button class="btn btn-xs btn-outline-light" data-report-type="user" data-report-id="${escapeHtml(u.id)}" aria-label="Report ${escapeHtml(u.name || 'this person')}">
-                <i class="fas fa-flag"></i>
-              </button>
-            </div>
+        list.innerHTML = `
+          <div class="chat-nearby-empty">
+            <i class="fas fa-location-dot" aria-hidden="true"></i>
+            <strong>Add your location to find neighbors.</strong>
+            <span>Your exact location is not shown to other members.</span>
+            <button type="button" class="chat-nearby-location" data-chat-open-settings>Open settings</button>
           </div>
-        `)
-        .join('');
+        `;
+        bindSettingsLink(list);
+        return;
+      }
 
-      listEl.querySelectorAll('[data-nearby-user]').forEach(btn => {
-        if (btn.dataset.bound) return;
-        btn.addEventListener('click', () => {
-          const userId = btn.getAttribute('data-nearby-user');
-          startConversationWith(userId);
-        });
-        btn.dataset.bound = '1';
+      const users = Array.isArray(data && data.users) ? data.users : [];
+      if (!users.length) {
+        list.innerHTML = '<div class="chat-list-state">No nearby members found within 10 km.</div>';
+        return;
+      }
+
+      list.innerHTML = users.map((user) => {
+        const name = String(user.name || 'Community member');
+        const distance = Number(user.distance_km);
+        const distanceLabel = Number.isFinite(distance) ? `${distance.toFixed(1)} km away` : 'Nearby';
+        const userId = String(user.id || '');
+        return `
+          <article class="chat-nearby-person">
+            <span class="chat-nearby-avatar" aria-hidden="true">${escapeHtml(getInitials(name))}</span>
+            <span class="chat-nearby-copy">
+              <strong>${escapeHtml(name)}</strong>
+              <span>${escapeHtml(user.role || 'Community member')} <i aria-hidden="true">·</i> ${escapeHtml(distanceLabel)}</span>
+            </span>
+            <button type="button" class="chat-nearby-start" data-nearby-user="${escapeHtml(userId)}" aria-label="Message ${escapeHtml(name)}">
+              <i class="fas fa-message" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="chat-nearby-more" data-chat-user-menu="${escapeHtml(userId)}" aria-label="Safety options for ${escapeHtml(name)}" title="Safety options">
+              <i class="fas fa-ellipsis" aria-hidden="true"></i>
+            </button>
+            <span class="chat-nearby-safety" hidden>
+              <button type="button" data-block-user="${escapeHtml(userId)}" aria-label="Block ${escapeHtml(name)}">Block</button>
+              <button type="button" data-report-type="user" data-report-id="${escapeHtml(userId)}" aria-label="Report ${escapeHtml(name)}">Report</button>
+            </span>
+          </article>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-nearby-user]').forEach((button) => {
+        button.addEventListener('click', () => startConversationWith(button.dataset.nearbyUser));
       });
-    } catch (err) {
-      console.error('Load nearby users error:', err);
-      listEl.innerHTML =
-        '<div class="text-muted small py-2">Could not load nearby users.</div>';
+      list.querySelectorAll('[data-chat-user-menu]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const menu = button.parentElement.querySelector('.chat-nearby-safety');
+          if (!menu) return;
+          menu.hidden = !menu.hidden;
+          button.setAttribute('aria-expanded', String(!menu.hidden));
+        });
+      });
+    } catch (error) {
+      console.error('Load nearby users error:', error);
+      list.innerHTML = `<div class="chat-list-state chat-list-error">${escapeHtml(error.message || 'Could not load nearby members. Try again.')}</div>`;
+    } finally {
+      if (refreshButton) refreshButton.classList.remove('is-loading');
     }
   }
 
   async function startConversationWith(userId) {
     if (!userId) return;
-
     try {
-      const res = await fetchAPI('/chat/conversations', {
+      const response = await fetchAPI('/chat/conversations', {
         method: 'POST',
         body: JSON.stringify({ participantId: userId })
       });
-
-      const chatId = res.chatId;
-      if (!chatId) {
-        showToast('Error', 'Could not start conversation.');
+      if (!response || !response.chatId) {
+        showToast('Could not start conversation', 'This person may no longer be available.');
         return;
       }
 
       await loadConversations();
-      openConversation(chatId, res.title || 'Conversation');
-    } catch (err) {
-      console.error('Start conversation error:', err);
-      showToast('Error', err.message || 'Failed to start conversation.');
+      const existing = state.conversations.find((item) => String(item.chat_id) === String(response.chatId));
+      openConversation(response.chatId, response.title || (existing && existing.title) || 'Conversation');
+      const list = document.getElementById('chatNearbyList');
+      const menu = list && Array.from(list.querySelectorAll('[data-chat-user-menu]'))
+        .find((button) => button.dataset.chatUserMenu === String(userId));
+      if (menu) {
+        const safety = menu.parentElement.querySelector('.chat-nearby-safety');
+        if (safety) safety.hidden = true;
+      }
+    } catch (error) {
+      console.error('Start conversation error:', error);
+      showToast('Could not start conversation', error.message || 'Please try again.');
     }
   }
 
-  /* -------------------- Helpers -------------------- */
+  function renderChatNotice(title, message, isError) {
+    const list = document.getElementById('chatConversationsList');
+    if (!list) return;
+    list.innerHTML = `
+      <div class="chat-list-state${isError ? ' chat-list-error' : ''}">
+        <strong>${escapeHtml(title)}</strong>
+        <span>${escapeHtml(message)}</span>
+      </div>
+    `;
+  }
 
-  function escapeHtml(str) {
-    if (str == null) return '';
-    return String(str)
+  function bindSettingsLink(container) {
+    container.querySelectorAll('[data-chat-open-settings]').forEach((button) => {
+      if (button.dataset.bound) return;
+      button.addEventListener('click', () => showPageSection('settings'));
+      button.dataset.bound = '1';
+    });
+  }
+
+  function getInitials(value) {
+    const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('') || 'C';
+  }
+
+  function formatConversationTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const today = new Date();
+    if (date.toDateString() === today.toDateString()) return 'Today';
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+
+  function escapeHtml(value) {
+    if (value == null) return '';
+    return String(value)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -340,7 +620,6 @@
       .replace(/'/g, '&#39;');
   }
 
-  // expose for main.js
   window.chatModule = {
     load: loadChatPage,
     loadNearbyUsers,

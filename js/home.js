@@ -6,6 +6,61 @@ let activeCommunityFilter = 'all';
 let communityFeedFailed = false;
 let communityFeedPartiallyFailed = false;
 let communityViewerHasLocation = false;
+const SAVED_COMMUNITY_POSTS_KEY = 'unityAidSavedPosts';
+const COMMUNITY_PAGE_SIZE = 8;
+let savedCommunityPosts = loadSavedCommunityPosts();
+let visibleCommunityCount = COMMUNITY_PAGE_SIZE;
+
+function loadSavedCommunityPosts() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SAVED_COMMUNITY_POSTS_KEY) || '[]');
+    return new Set(Array.isArray(stored) ? stored.filter((key) => typeof key === 'string') : []);
+  } catch (error) {
+    console.warn('Could not load saved community posts:', error);
+    showToast('Saved list unavailable', 'This browser could not load your saved opportunities.');
+    return new Set();
+  }
+}
+
+function communityPostKey(item) {
+  return item.id == null || item.id === '' ? '' : `${item.type}:${item.id}`;
+}
+
+function persistSavedCommunityPosts(posts) {
+  try {
+    localStorage.setItem(SAVED_COMMUNITY_POSTS_KEY, JSON.stringify([...posts]));
+    return true;
+  } catch (error) {
+    console.error('Could not save community post:', error);
+    showToast('Could not save this post', 'Browser storage is unavailable. Check your browser settings and try again.');
+    return false;
+  }
+}
+
+function updateSavedCommunityCount() {
+  const count = document.getElementById('savedCommunityCount');
+  if (!count) return;
+  const activeCount = communityFeedItems.filter((item) => savedCommunityPosts.has(communityPostKey(item))).length;
+  count.textContent = String(activeCount);
+}
+
+function toggleSavedCommunityPost(item) {
+  const key = communityPostKey(item);
+  if (!key) return;
+
+  const nextSavedPosts = new Set(savedCommunityPosts);
+  const isSaved = nextSavedPosts.has(key);
+  if (isSaved) nextSavedPosts.delete(key);
+  else nextSavedPosts.add(key);
+
+  if (!persistSavedCommunityPosts(nextSavedPosts)) return;
+  savedCommunityPosts = nextSavedPosts;
+  updateSavedCommunityCount();
+  renderCommunityFeed();
+  showToast(isSaved ? 'Removed from saved' : 'Saved for later', isSaved
+    ? 'This opportunity was removed from your saved list.'
+    : 'Find it again any time with the Saved filter.');
+}
 
 async function loadHomeData() {
   const emergenciesEl = document.getElementById('homeActiveEmergencies');
@@ -18,12 +73,14 @@ async function loadHomeData() {
   const searchInput = document.getElementById('communitySearchInput');
   const actionButton = document.getElementById('neighborSkillAction');
   const nearbyFilter = document.getElementById('communityNearbyFilter');
+  const sortSelect = document.getElementById('communitySortSelect');
 
   if (welcomeNameEl && window.currentUser && window.currentUser.name) {
     welcomeNameEl.textContent = window.currentUser.name;
   }
 
   bindCommunityBoard();
+  visibleCommunityCount = COMMUNITY_PAGE_SIZE;
   communitySkills = [];
   updateNeighborMatch(null);
   if (actionButton && !actionButton.dataset.bound) {
@@ -46,6 +103,7 @@ async function loadHomeData() {
   }
 
   if (searchInput) searchInput.value = '';
+  if (sortSelect) sortSelect.value = 'recommended';
   activeCommunityFilter = 'all';
   updateCommunityFilterButtons();
 
@@ -139,13 +197,42 @@ function bindCommunityBoard() {
 
     const searchInput = document.getElementById('communitySearchInput');
     if (searchInput && !searchInput.dataset.bound) {
-      searchInput.addEventListener('input', renderCommunityFeed);
+      searchInput.addEventListener('input', () => {
+        visibleCommunityCount = COMMUNITY_PAGE_SIZE;
+        renderCommunityFeed();
+      });
       searchInput.dataset.bound = '1';
     }
+
+    const sortSelect = document.getElementById('communitySortSelect');
+    if (sortSelect && !sortSelect.dataset.bound) {
+      sortSelect.addEventListener('change', () => {
+        visibleCommunityCount = COMMUNITY_PAGE_SIZE;
+        renderCommunityFeed();
+      });
+      sortSelect.dataset.bound = '1';
+    }
+
+    const loadMoreButton = document.getElementById('communityLoadMoreBtn');
+    if (loadMoreButton && !loadMoreButton.dataset.bound) {
+      loadMoreButton.addEventListener('click', () => {
+        visibleCommunityCount += COMMUNITY_PAGE_SIZE;
+        renderCommunityFeed();
+      });
+      loadMoreButton.dataset.bound = '1';
+    }
+
+    feed.addEventListener('click', (event) => {
+      const saveButton = event.target.closest('[data-save-community-post]');
+      if (!saveButton) return;
+      const item = communityFeedItems.find((post) => communityPostKey(post) === saveButton.dataset.saveCommunityPost);
+      if (item) toggleSavedCommunityPost(item);
+    });
   }
 }
 
 function setCommunityFilter(filter) {
+  visibleCommunityCount = COMMUNITY_PAGE_SIZE;
   activeCommunityFilter = filter;
   updateCommunityFilterButtons();
   renderCommunityFeed();
@@ -256,15 +343,24 @@ function renderCommunityFeed() {
 
   const searchInput = document.getElementById('communitySearchInput');
   const search = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const sortSelect = document.getElementById('communitySortSelect');
+  const sortMode = sortSelect ? sortSelect.value : 'recommended';
   const filtered = communityFeedItems.filter((item) => {
     if (activeCommunityFilter === 'requests' && item.type !== 'request') return false;
     if (activeCommunityFilter === 'jobs' && item.type !== 'job') return false;
     if (activeCommunityFilter === 'urgent' && !['critical', 'high'].includes((item.urgency || '').toLowerCase())) return false;
     if (activeCommunityFilter === 'nearby' && (!communityViewerHasLocation || item.distanceKm == null || item.distanceKm > 10)) return false;
     if (activeCommunityFilter === 'matches' && !item.matchedSkill) return false;
+    if (activeCommunityFilter === 'saved' && !savedCommunityPosts.has(communityPostKey(item))) return false;
     const searchable = `${item.title} ${item.category} ${item.description} ${item.location}`.toLowerCase();
     return !search || searchable.includes(search);
   });
+  if (sortMode === 'urgent') {
+    filtered.sort((a, b) => urgencyRank(a.urgency) - urgencyRank(b.urgency) || getCommunityPostTime(b) - getCommunityPostTime(a));
+  } else if (sortMode === 'newest') {
+    filtered.sort((a, b) => getCommunityPostTime(b) - getCommunityPostTime(a) || urgencyRank(a.urgency) - urgencyRank(b.urgency));
+  }
+  updateSavedCommunityCount();
 
   if (summary) {
     if (communityFeedFailed) {
@@ -274,8 +370,16 @@ function renderCommunityFeed() {
     } else if (!communityFeedItems.length) {
       summary.textContent = 'No open requests or community jobs yet.';
     } else {
-      summary.textContent = `Showing ${filtered.length} of ${communityFeedItems.length} open ${communityFeedItems.length === 1 ? 'opportunity' : 'opportunities'}.`;
+      const visibleCount = Math.min(visibleCommunityCount, filtered.length);
+      summary.textContent = `Showing ${visibleCount} of ${filtered.length} matching ${filtered.length === 1 ? 'opportunity' : 'opportunities'} (${communityFeedItems.length} open total).`;
     }
+  }
+
+  const loadMoreButton = document.getElementById('communityLoadMoreBtn');
+  if (loadMoreButton) {
+    const remaining = Math.max(0, filtered.length - visibleCommunityCount);
+    loadMoreButton.hidden = remaining === 0;
+    loadMoreButton.innerHTML = `Show ${Math.min(COMMUNITY_PAGE_SIZE, remaining)} more opportunities <i class="fas fa-arrow-down" aria-hidden="true"></i>`;
   }
 
   feed.replaceChildren();
@@ -310,15 +414,35 @@ function renderCommunityFeed() {
       ? 'Save your location in Settings to see opportunities near you.'
       : activeCommunityFilter === 'matches' && !communitySkills.length
         ? 'Add skills to your profile to get better-fit suggestions.'
+        : activeCommunityFilter === 'saved'
+          ? 'Save a request or community job with the bookmark button to keep it close.'
         : communityFeedItems.length
           ? 'Try another filter or search, or check back soon.'
           : 'Be the first to ask for help or share a community job.';
     empty.append(icon, title, message);
+    if (communityFeedItems.length && (activeCommunityFilter !== 'all' || search)) {
+      const clearButton = document.createElement('button');
+      clearButton.type = 'button';
+      clearButton.className = 'community-clear-filters';
+      clearButton.textContent = 'Clear filters and search';
+      clearButton.addEventListener('click', () => {
+        activeCommunityFilter = 'all';
+        visibleCommunityCount = COMMUNITY_PAGE_SIZE;
+        if (searchInput) searchInput.value = '';
+        updateCommunityFilterButtons();
+        renderCommunityFeed();
+      });
+      empty.appendChild(clearButton);
+    }
     feed.appendChild(empty);
     return;
   }
 
-  filtered.slice(0, 8).forEach((item) => feed.appendChild(createCommunityCard(item)));
+  filtered.slice(0, visibleCommunityCount).forEach((item) => feed.appendChild(createCommunityCard(item)));
+}
+
+function getCommunityPostTime(item) {
+  return item.createdAt && !Number.isNaN(item.createdAt.getTime()) ? item.createdAt.getTime() : 0;
 }
 
 function createCommunityCard(item) {
@@ -398,6 +522,19 @@ function createCommunityCard(item) {
   action.addEventListener('click', () => showPageSection(item.type === 'request' ? 'offer-help' : 'jobs'));
   const actions = document.createElement('div');
   actions.className = 'community-feed-actions';
+  if (item.id) {
+    const key = communityPostKey(item);
+    const isSaved = savedCommunityPosts.has(key);
+    const saveButton = document.createElement('button');
+    saveButton.type = 'button';
+    saveButton.className = `community-save-action${isSaved ? ' is-saved' : ''}`;
+    saveButton.dataset.saveCommunityPost = key;
+    saveButton.setAttribute('aria-pressed', String(isSaved));
+    saveButton.setAttribute('aria-label', isSaved ? 'Remove from saved opportunities' : 'Save opportunity for later');
+    saveButton.title = isSaved ? 'Remove from saved' : 'Save for later';
+    saveButton.innerHTML = `<i class="${isSaved ? 'fas' : 'far'} fa-bookmark" aria-hidden="true"></i>`;
+    actions.appendChild(saveButton);
+  }
   actions.appendChild(action);
   if (item.type === 'request' && item.id) {
     const report = document.createElement('button');

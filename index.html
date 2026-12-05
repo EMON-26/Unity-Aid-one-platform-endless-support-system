@@ -11,8 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/system.css?v=12">
 
 </head>
 
@@ -20,164 +21,112 @@
 
     <a class="skip-link" href="#mainContent">Skip to main content</a>
 
-    <!-- Background + overlay -->
-    <div class="gradient-bg"></div>
-
-    <!-- Main wrapper -->
     <div class="app-shell">
-
-        <!-- Navbar -->
-        <nav class="navbar navbar-expand-lg navbar-dark navbar-modern fixed-top" aria-label="Main navigation">
-
-  <div class="container">
-    <a class="navbar-brand logo" href="#">
-  <span class="brand-mark" aria-hidden="true"><i class="fas fa-hands-holding-circle"></i></span>
-  <span class="brand-name">UNITY <span>AID</span></span>
-</a>
-
-
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-      <i class="fas fa-bars"></i>
-    </button>
-
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <div class="nav-caption">COMMUNITY</div>
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern active" href="#home">
-            <i class="fas fa-home me-1"></i>Home
+      <nav class="navbar navbar-expand-lg navbar-modern" aria-label="Main navigation">
+        <div class="sidebar-brand">
+          <a class="navbar-brand logo" href="#home" aria-label="UNITY AID home">
+            <span class="brand-mark" aria-hidden="true"><i class="fas fa-hands-holding-circle"></i></span>
+            <span class="brand-name">UNITY <span>AID</span></span>
           </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#request-help">
-            <i class="fas fa-plus-circle me-1"></i>Request Help
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#offer-help">
-            <i class="fas fa-hand-holding-heart me-1"></i>Offer Help
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#jobs">
-            <i class="fas fa-briefcase me-1"></i>Community Jobs
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#resources">
-            <i class="fas fa-ambulance me-1"></i>Resources
-          </a>
-        </li>
-        <li class="nav-item nav-caption-item" aria-hidden="true"><span class="nav-caption">YOUR SPACE</span></li>
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#chat">
-            <i class="fas fa-comments me-1"></i>Chat
-          </a>
-        </li>
-        <!-- <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#feedback">
-            <i class="fas fa-comment-dots me-1"></i>Feedback
-          </a>
-        </li> -->
-        <li class="nav-item">
-          <a class="nav-link nav-link-modern" href="#settings">
-            <i class="fas fa-gear me-1"></i>Settings
-          </a>
-        </li>
-
-        <li class="nav-item" id="profileLink" style="display: none;">
-          <a class="nav-link nav-link-modern" href="#profile">
-            <i class="fas fa-user me-1"></i>Profile
-          </a>
-        </li>
-
-        <li class="nav-item" id="adminLink" style="display: none;">
-  <a class="nav-link nav-link-modern text-warning" href="#admin-dashboard">
-    <i class="fas fa-user-shield me-1"></i>Admin
-  </a>
-</li>
-
-
-        <li class="nav-item" id="logoutNavItem" style="display:none;">
-  <button id="logoutBtn" class="btn btn-link nav-link nav-link-modern px-3">
-    <i class="fas fa-sign-out-alt me-1"></i> Logout
-  </button>
-</li>
-
-      </ul>
-
-      <!-- Auth + Notifications -->
-      <div class="d-flex align-items-center gap-2" id="authSection">
-        <!-- NEW: notifications dropdown (hidden until login via JS) -->
-        <div id="notifyWrapper" class="dropdown me-1 d-none">
-          <button class="btn btn-outline-light btn-sm notifications-btn"
-                  id="notificationsBtn"
-                  data-bs-toggle="dropdown"
-                  aria-expanded="false">
-            <i class="fas fa-bell"></i>
-            <span id="notificationsCount" class="badge bg-danger ms-1 d-none">0</span>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                  aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="fas fa-bars"></i>
           </button>
-          <div class="dropdown-menu dropdown-menu-end notifications-menu">
-            <div class="dropdown-header d-flex justify-content-between align-items-center">
-              <span>Notifications</span>
-              <button type="button" class="btn btn-link btn-sm p-0" id="markAllReadBtn">
-                Mark all as read
-              </button>
-            </div>
-            <div id="notificationsList" class="p-2 notifications-list">
-              <div class="text-muted small text-center py-2">No notifications yet.</div>
-            </div>
-          </div>
         </div>
 
-        <!-- Existing Get Started / user avatar area -->
-        <button class="btn btn-primary-modern btn-modern" data-bs-toggle="modal"
-                data-bs-target="#authModal" id="getStartedBtn">
-          <i class="fas fa-arrow-right-to-bracket me-1"></i>Sign in
-        </button>
-      </div>
-    </div>
-  </div>
-</nav>
+        <div class="collapse navbar-collapse" id="navbarNav">
+          <div class="nav-caption">YOUR COMMUNITY</div>
+          <ul class="navbar-nav">
+            <li class="nav-item"><a class="nav-link nav-link-modern active" href="#home"><i class="fas fa-house"></i><span>Overview</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#request-help"><i class="fas fa-life-ring"></i><span>Ask for help</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#offer-help"><i class="fas fa-hand-holding-heart"></i><span>Give help</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#jobs"><i class="fas fa-list-check"></i><span>Community tasks</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#resources"><i class="fas fa-location-dot"></i><span>Local resources</span></a></li>
+          </ul>
+
+          <div class="nav-caption nav-caption-secondary">YOUR ACCOUNT</div>
+          <ul class="navbar-nav">
+            <li class="nav-item" id="profileLink" style="display:none;"><a class="nav-link nav-link-modern" href="#profile"><i class="fas fa-user"></i><span>My activity</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#chat"><i class="fas fa-message"></i><span>Messages</span></a></li>
+            <li class="nav-item"><a class="nav-link nav-link-modern" href="#settings"><i class="fas fa-sliders"></i><span>Settings</span></a></li>
+            <li class="nav-item" id="adminLink" style="display:none;"><a class="nav-link nav-link-modern" href="#admin-dashboard"><i class="fas fa-shield-halved"></i><span>Admin workspace</span></a></li>
+          </ul>
+        </div>
+
+        <div class="sidebar-note">
+          <span class="sidebar-note-icon"><i class="fas fa-heart"></i></span>
+          <strong>Good things start nearby.</strong>
+          <span>Small acts make a stronger community.</span>
+          <button type="button" class="btn btn-sidebar-cta" onclick="showPageSection('offer-help')">Find a way to help <i class="fas fa-arrow-right"></i></button>
+        </div>
+      </nav>
+
+      <div class="workspace-shell">
+        <header class="workspace-topbar">
+          <div class="workspace-heading">
+            <div class="workspace-breadcrumb"><span>UNITY AID</span><i class="fas fa-chevron-right" aria-hidden="true"></i><span id="workspaceBreadcrumb">OVERVIEW</span></div>
+            <h1 id="workspaceTitle">Community, together.</h1>
+          </div>
+          <div class="topbar-actions" id="authSection">
+            <div id="notifyWrapper" class="dropdown d-none">
+              <button class="btn notification-trigger" id="notificationsBtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                <i class="fas fa-bell"></i><span id="notificationsCount" class="badge bg-danger d-none">0</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end notifications-menu">
+                <div class="dropdown-header d-flex justify-content-between align-items-center">
+                  <span>Notifications</span>
+                  <button type="button" class="btn btn-link btn-sm p-0" id="markAllReadBtn">Mark all as read</button>
+                </div>
+                <div id="notificationsList" class="p-2 notifications-list">
+                  <div class="text-muted small text-center py-2">No notifications yet.</div>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-sign-in" data-bs-toggle="modal" data-bs-target="#authModal" id="getStartedBtn">
+              <i class="fas fa-arrow-right-to-bracket me-2"></i>Sign in
+            </button>
+            <div class="nav-item" id="logoutNavItem" style="display:none;">
+              <button id="logoutBtn" class="btn btn-sign-in"><i class="fas fa-arrow-right-from-bracket me-2"></i>Sign out</button>
+            </div>
+          </div>
+        </header>
 
 <main id="mainContent" tabindex="-1">
         <!-- ===================== HOME / HERO + LIVE DASHBOARD ===================== -->
 <section id="home" class="page-section home-section" aria-labelledby="homeTitle">
-  <div class="hero-section container">
+  <div class="hero-section container-fluid">
     <div class="hero-text">
-      <div class="home-eyebrow"><span class="home-eyebrow-dot"></span> A stronger community starts nearby</div>
-      <h1 class="hero-title" id="homeTitle">
-        Good things happen when <span class="gradient-text">neighbors show up.</span>
-      </h1>
+      <div class="home-eyebrow"><span class="home-eyebrow-dot"></span> YOUR NEIGHBORHOOD, CONNECTED</div>
+      <h2 class="hero-title" id="homeTitle">
+        Good things happen when <span class="gradient-text">we show up.</span>
+      </h2>
       <p class="hero-subtitle">
-        Find a practical way to help, ask for support, or bring your community together.
-        Every small act can make a real difference.
+        Ask for a hand, offer what you can, or find a local cause worth showing up for.
+        Real help starts with people nearby.
       </p>
 
       <div class="hero-actions">
-        <button class="btn btn-accent hero-btn" onclick="showPageSection('offer-help')">
-          <i class="fas fa-hand-holding-heart me-2"></i>Find a way to help
+        <button class="btn btn-accent hero-btn" onclick="showPageSection('request-help')">
+          <i class="fas fa-life-ring me-2"></i>Ask for support
         </button>
         <button class="btn btn-outline-light hero-btn" onclick="showPageSection('offer-help')">
-          Join as a volunteer
-        </button>
-        <button class="btn btn-link hero-request-link" onclick="showPageSection('request-help')">
-          I need help <i class="fas fa-arrow-right ms-1"></i>
+          <i class="fas fa-heart me-2"></i>Offer a hand
         </button>
       </div>
 
-      <div class="hero-badges">
-        <span><i class="fas fa-people-group me-1"></i> Neighbor-powered</span>
-        <span><i class="fas fa-bolt me-1"></i> Real needs, right now</span>
-        <span><i class="fas fa-heart me-1"></i> Help at your pace</span>
+      <div class="hero-trustline">
+        <span class="trust-avatars" aria-hidden="true"><i class="fas fa-user"></i><i class="fas fa-user"></i><i class="fas fa-user"></i></span>
+        <span>A local network built around <strong>showing up for each other</strong></span>
       </div>
     </div>
 
     <div class="hero-side-card card-modern">
+      <div class="hero-card-orbit hero-card-orbit-one" aria-hidden="true"></div>
+      <div class="hero-card-orbit hero-card-orbit-two" aria-hidden="true"></div>
       <div class="snapshot-heading">
         <div>
           <span class="home-card-kicker">COMMUNITY PULSE</span>
-          <h5 class="mb-0 mt-1">Help is happening</h5>
+          <h5 class="mb-0 mt-1">Your neighborhood at a glance</h5>
         </div>
         <span id="homeSnapshotStatus" class="snapshot-live"><span class="snapshot-live-dot" aria-hidden="true"></span><span id="homeSnapshotStatusText">CONNECTING</span></span>
       </div>
@@ -200,13 +149,13 @@
         </div>
       </div>
       <p class="small text-muted mt-2 mb-0">
-        A live look at requests, community work, and local resources.
+        Small acts. Real people. Right where you live.
       </p>
     </div>
   </div>
 
   <!-- ===== COMMUNITY BOARD + SKILL-BASED NEIGHBOR MATCH ===== -->
-  <div class="home-live container">
+  <div class="home-live container-fluid">
     <div class="row g-4">
       <div class="col-xl-8">
         <div id="communityBoard" class="community-board card-modern h-100">
@@ -228,6 +177,9 @@
               <button type="button" class="community-filter" data-community-filter="urgent" aria-pressed="false">Urgent</button>
               <button type="button" class="community-filter" data-community-filter="nearby" id="communityNearbyFilter" aria-pressed="false" hidden>Within 10 km</button>
               <button type="button" class="community-filter" data-community-filter="matches" id="communityMatchFilter" aria-pressed="false" hidden>For my skills</button>
+              <button type="button" class="community-filter community-saved-filter" data-community-filter="saved" aria-pressed="false">
+                <i class="far fa-bookmark" aria-hidden="true"></i> Saved <span id="savedCommunityCount" class="community-saved-count">0</span>
+              </button>
             </div>
             <label class="community-search">
               <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
@@ -235,9 +187,25 @@
               <input id="communitySearchInput" type="search" placeholder="Search by need or place">
             </label>
           </div>
+          <div class="community-board-tools">
+            <span class="community-board-hint"><i class="fas fa-sparkles" aria-hidden="true"></i> Bookmark a post to keep it on this device.</span>
+            <label class="community-sort">
+              <span>Sort by</span>
+              <select id="communitySortSelect" aria-label="Sort community opportunities">
+                <option value="recommended">Recommended</option>
+                <option value="urgent">Most urgent</option>
+                <option value="newest">Recently posted</option>
+              </select>
+            </label>
+          </div>
           <div id="communityFeedSummary" class="community-feed-summary" aria-live="polite">Loading what your community needs…</div>
           <div id="homeUrgentList" class="community-feed" aria-live="polite">
             <div class="community-feed-loading"><span class="community-loader"></span> Finding ways to help…</div>
+          </div>
+          <div class="community-feed-pagination">
+            <button type="button" id="communityLoadMoreBtn" class="community-load-more" hidden>
+              Show more opportunities <i class="fas fa-arrow-down" aria-hidden="true"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -1221,91 +1189,103 @@
 
 
        <!-- Chat Page -->
-<section id="chat" class="page-section container py-5" style="display:none;">
-  <div class="section-header mb-4">
-    <span class="section-kicker">Stay Connected</span>
-    <h2 class="section-title"><i class="fas fa-comments me-2"></i>Chat</h2>
-    <p class="section-subtitle mb-0">
-      Send quick messages to volunteers, neighbours, and responders. Simple one-to-one chat with emoji support.
-    </p>
+<section id="chat" class="page-section chat-page" style="display:none;">
+  <div class="section-header chat-page-heading">
+    <div>
+      <span class="section-kicker">YOUR COMMUNITY, ONE MESSAGE AWAY</span>
+      <h2 class="section-title">Conversations</h2>
+      <p class="section-subtitle mb-0">Coordinate help privately with neighbors and volunteers.</p>
+    </div>
+    <div class="chat-privacy-pill"><i class="fas fa-lock" aria-hidden="true"></i> Private one-to-one messages</div>
   </div>
 
-  <div class="row g-4">
-    <!-- Left: conversations + nearby users -->
-    <div class="col-lg-4">
-      <div class="card-modern mb-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="mb-0"><i class="fas fa-comment-dots me-2"></i>Conversations</h5>
-          <button class="btn btn-sm btn-outline-light" id="chatNewBtn">
-            <i class="fas fa-plus me-1"></i>New
-          </button>
-        </div>
-        <div id="chatConversationsList" class="chat-conversations-list small">
-          <div class="text-muted small py-3 text-center">No conversations yet.</div>
-        </div>
-      </div>
-
-      <div class="card-modern">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h6 class="mb-0"><i class="fas fa-location-arrow me-2"></i>Nearby users (within 10 km)</h6>
-          <button class="btn btn-xs btn-outline-light" id="chatNearbyRefreshBtn">
-            <i class="fas fa-rotate-right"></i>
-          </button>
-        </div>
-        <div id="chatNearbyList" class="small">
-          <div class="text-muted small py-2">Loading nearby users…</div>
-        </div>
-        <p class="small text-muted mt-2 mb-0">
-          Nearby users are based on your saved location. You can update it from the Settings or Map page.
-        </p>
-      </div>
-    </div>
-
-    <!-- Right: active chat -->
-    <div class="col-lg-8">
-      <div class="card-modern h-100 d-flex flex-column">
-        <div class="d-flex justify-content-between align-items-center mb-2">
+  <div class="chat-layout">
+    <aside class="chat-sidebar">
+      <section class="chat-panel chat-inbox-panel" aria-labelledby="chatInboxHeading">
+        <div class="chat-panel-heading">
           <div>
-            <h5 class="mb-0" id="chatCurrentTitle">No conversation selected</h5>
-            <div class="small text-muted" id="chatCurrentSubtitle">
-              Select a conversation or start a new one from the left.
-            </div>
+            <span class="chat-section-kicker">INBOX</span>
+            <h3 id="chatInboxHeading">Your messages</h3>
           </div>
+          <button class="chat-icon-button" type="button" id="chatNewBtn" aria-label="Find someone to message" title="Find someone to message">
+            <i class="fas fa-plus" aria-hidden="true"></i>
+          </button>
         </div>
 
-        <!-- Messages area -->
-        <div id="chatMessagesList"
-             class="flex-grow-1 border rounded-3 mb-3 p-3 small overflow-auto"
-             style="min-height:260px; max-height:420px;">
-          <div class="text-muted small text-center mt-4" id="chatEmptyState">
-            Start chatting once you select a conversation.
-          </div>
+        <label class="chat-search">
+          <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="visually-hidden">Search conversations</span>
+          <input type="search" id="chatConversationSearch" placeholder="Search conversations">
+        </label>
+
+        <div class="chat-list-filters" role="group" aria-label="Filter conversations">
+          <button type="button" class="chat-list-filter active" data-chat-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="chat-list-filter" data-chat-filter="unread" aria-pressed="false">
+            Unread <span id="chatUnreadTotal" class="chat-unread-total">0</span>
+          </button>
         </div>
 
-        <!-- Composer -->
-        <div class="chat-composer">
-          <div class="input-group">
-            <button class="btn btn-outline-light" type="button" id="chatEmojiToggle">
-              <span>😊</span>
-            </button>
-            <input type="text"
-                   id="chatMessageInput"
-                   class="form-control form-control-modern"
-                   placeholder="Type a message… (Press Enter to send)">
-            <button class="btn btn-accent" type="button" id="chatSendBtn">
-              <i class="fas fa-paper-plane me-1"></i>Send
-            </button>
-          </div>
+        <div id="chatConversationsList" class="chat-conversations-list" aria-live="polite">
+          <div class="chat-list-state"><span class="chat-loader"></span> Loading conversations…</div>
+        </div>
+      </section>
 
-          <!-- Simple emoji picker -->
-          <div id="chatEmojiPanel"
-               class="mt-2 p-2 border rounded-3 bg-dark small"
-               style="display:none; max-height:120px; overflow:auto;">
-            <!-- filled by chat.js -->
+      <section class="chat-panel chat-nearby-panel" aria-labelledby="chatNearbyHeading">
+        <div class="chat-panel-heading">
+          <div>
+            <span class="chat-section-kicker">AROUND YOU</span>
+            <h3 id="chatNearbyHeading">Nearby community</h3>
           </div>
+          <button class="chat-icon-button" type="button" id="chatNearbyRefreshBtn" aria-label="Refresh nearby people" title="Refresh nearby people">
+            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="chatNearbyList" class="chat-nearby-list" aria-live="polite">
+          <div class="chat-list-state">Finding community members nearby…</div>
+        </div>
+        <p class="chat-location-note"><i class="fas fa-location-dot" aria-hidden="true"></i> Nearby people are based on your saved location.</p>
+      </section>
+    </aside>
+
+    <section class="chat-panel chat-thread-panel" aria-label="Message conversation">
+      <header class="chat-thread-header">
+        <div class="chat-thread-person">
+          <span class="chat-thread-avatar" id="chatThreadAvatar" aria-hidden="true"><i class="fas fa-user"></i></span>
+          <div>
+            <h3 id="chatCurrentTitle">Choose a conversation</h3>
+            <p id="chatCurrentSubtitle">Your private conversation will appear here.</p>
+          </div>
+        </div>
+        <span class="chat-thread-security"><i class="fas fa-shield-heart" aria-hidden="true"></i> Private</span>
+      </header>
+
+      <div id="chatMessagesList" class="chat-messages-list" aria-label="Conversation messages">
+        <div class="chat-empty-state" id="chatEmptyState">
+          <span class="chat-empty-icon"><i class="fas fa-comments" aria-hidden="true"></i></span>
+          <h4>A little coordination goes a long way.</h4>
+          <p>Choose a conversation or connect with a nearby community member to get started.</p>
+          <button type="button" class="chat-empty-action" id="chatEmptyNewBtn"><i class="fas fa-user-plus" aria-hidden="true"></i> Find someone nearby</button>
         </div>
       </div>
-    </div>
+      <div id="chatMessageAnnouncement" class="visually-hidden" aria-live="polite"></div>
+
+      <div class="chat-composer-wrap">
+        <div class="chat-composer">
+          <button class="chat-emoji-button" type="button" id="chatEmojiToggle" aria-label="Add emoji" aria-controls="chatEmojiPanel" aria-expanded="false">
+            <span aria-hidden="true">😊</span>
+          </button>
+          <textarea id="chatMessageInput" class="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" aria-label="Write a message" disabled></textarea>
+          <button class="chat-send-button" type="button" id="chatSendBtn" disabled>
+            <span>Send</span><i class="fas fa-paper-plane" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="chat-composer-meta">
+          <span>Enter to send <span aria-hidden="true">·</span> Shift + Enter for a new line</span>
+          <span id="chatCharacterCount">0 / 4,000</span>
+        </div>
+        <div id="chatEmojiPanel" class="chat-emoji-panel" hidden></div>
+      </div>
+    </section>
   </div>
 </section>
 
@@ -1506,6 +1486,7 @@
 </section>
 
 </main>
+      </div>
         <!-- Change Role Modal -->
         <div class="modal fade" id="changeRoleModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-sm modal-dialog-centered">
@@ -1702,14 +1683,14 @@
     <!-- Main Application Script -->
 <script src="js/main.js"></script>
 <script src="js/safety.js"></script>
-<script src="js/home.js"></script>
+<script src="js/home.js?v=3"></script>
 <script src="js/request-help.js"></script>
 <script src="js/offer-help.js"></script>
 <script src="js/jobs.js"></script>
 <script src="js/resources.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/settings.js"></script>
-<script src="js/chat.js"></script>
+<script src="js/chat.js?v=8"></script>
 <script src="js/feedback.js"></script>
 <script src="js/notifications.js"></script>
 <script src="js/admin.js"></script>  <!-- IMPORTANT -->

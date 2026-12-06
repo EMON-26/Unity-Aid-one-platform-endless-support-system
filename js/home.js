@@ -114,7 +114,7 @@ async function loadHomeData() {
       })
     : Promise.resolve(null);
 
-  const [requestResult, jobResult, mapData, profileData] = await Promise.all([
+  const [requestResult, jobResult, mapData, profileData, previousWorksResult] = await Promise.all([
     fetchAPI('/requests')
       .then((items) => ({ items, failed: false }))
       .catch((err) => {
@@ -133,7 +133,16 @@ async function loadHomeData() {
         console.error('Could not load community map summary:', err);
         return { data: { requests: [], resources: [], volunteers: [] }, failed: true };
       }),
-    profileRequest
+    profileRequest,
+    fetchAPI('/community/previous-works')
+      .then((data) => ({
+        works: Array.isArray(data && data.works) ? data.works : [],
+        failed: false
+      }))
+      .catch((err) => {
+        console.error('Could not load previous community work:', err);
+        return { works: [], failed: true };
+      })
   ]);
 
   const allRequests = Array.isArray(requestResult.items) ? requestResult.items : [];
@@ -181,7 +190,97 @@ async function loadHomeData() {
     return (b.createdAt ? b.createdAt.getTime() : 0) - (a.createdAt ? a.createdAt.getTime() : 0);
   });
 
+  renderPreviousWorks(previousWorksResult);
   renderCommunityFeed();
+}
+
+function renderPreviousWorks(result) {
+  const grid = document.getElementById('previousWorksGrid');
+  if (!grid) return;
+  grid.replaceChildren();
+
+  if (!result || result.failed) {
+    const message = document.createElement('p');
+    message.className = 'previous-work-empty';
+    message.textContent = 'Community stories are temporarily unavailable. Please try again later.';
+    grid.appendChild(message);
+    return;
+  }
+
+  if (!result.works.length) {
+    const message = document.createElement('p');
+    message.className = 'previous-work-empty';
+    message.textContent = 'No community stories have been shared yet. Opted-in requests and tasks will appear here after completion.';
+    grid.appendChild(message);
+    return;
+  }
+
+  result.works.forEach((work) => {
+    const card = document.createElement('article');
+    card.className = 'previous-work-card';
+
+    const media = document.createElement('div');
+    media.className = 'previous-work-media';
+    const imageUrl = getPreviousWorkImageUrl(work.image_url);
+    if (imageUrl) {
+      const image = document.createElement('img');
+      image.src = imageUrl;
+      image.alt = 'Community work photo';
+      image.loading = 'lazy';
+      image.onerror = () => {
+        image.remove();
+        media.classList.add('previous-work-media-empty');
+        media.appendChild(createPreviousWorkPlaceholder());
+      };
+      media.appendChild(image);
+    } else {
+      media.classList.add('previous-work-media-empty');
+      media.appendChild(createPreviousWorkPlaceholder());
+    }
+
+    const content = document.createElement('div');
+    content.className = 'previous-work-content';
+    const type = document.createElement('span');
+    type.className = 'previous-work-type';
+    type.textContent = work.work_type === 'request' ? 'Resolved help request' : 'Completed community task';
+    const title = document.createElement('h3');
+    title.textContent = work.title || 'Community work';
+    const description = document.createElement('p');
+    const detailText = String(work.description || '').trim();
+    description.textContent = detailText.length > 280 ? `${detailText.slice(0, 277)}…` : detailText;
+    content.append(type, title, description);
+
+    if (work.completed_at) {
+      const date = new Date(work.completed_at);
+      if (!Number.isNaN(date.getTime())) {
+        const dateLabel = document.createElement('time');
+        dateLabel.className = 'previous-work-date';
+        dateLabel.dateTime = date.toISOString();
+        const completedLabel = document.createElement('span');
+        completedLabel.textContent = 'Completed';
+        const locale = document.documentElement.lang === 'bn' ? 'bn-BD' : undefined;
+        dateLabel.append(completedLabel, ` ${date.toLocaleDateString(locale)}`);
+        content.appendChild(dateLabel);
+      }
+    }
+
+    card.append(media, content);
+    grid.appendChild(card);
+  });
+}
+
+function getPreviousWorkImageUrl(value) {
+  const imageUrl = typeof value === 'string' ? value : '';
+  return /^\/uploads\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)$/i.test(imageUrl)
+    ? imageUrl
+    : '';
+}
+
+function createPreviousWorkPlaceholder() {
+  const icon = document.createElement('i');
+  icon.className = 'fas fa-hands-holding-circle';
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
 }
 
 function bindCommunityBoard() {

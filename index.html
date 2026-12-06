@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/system.css?v=16">
+    <link rel="stylesheet" href="css/system.css?v=19">
 
 </head>
 
@@ -317,6 +317,62 @@
     </div>
   </section>
 
+  <!-- ===================== PREVIOUS WORKS ===================== -->
+  <section class="section previous-works-section" aria-labelledby="previousWorksTitle">
+    <div class="container">
+      <div class="previous-works-heading">
+        <span class="home-card-kicker">COMMUNITY IMPACT</span>
+        <h2 class="section-title" id="previousWorksTitle">Previous Works</h2>
+        <p class="section-desc">Community stories and photos are shared only with permission. Account names, original titles, and location fields are omitted; remove identifying details from summaries and photos before opting in.</p>
+      </div>
+      <div id="previousWorksGrid" class="previous-work-grid" aria-live="polite">
+        <p class="text-muted">Loading community stories…</p>
+      </div>
+
+      <div class="previous-work-examples">
+        <div class="previous-work-examples-heading">
+          <span class="badge rounded-pill text-bg-info">Illustrative examples</span>
+          <p class="small text-muted mb-0">These are examples, not completed UNITY AID cases.</p>
+        </div>
+        <div class="previous-work-grid">
+          <article class="previous-work-card previous-work-example">
+            <div class="previous-work-media">
+              <img src="assets/previous-work-supplies.svg"
+                   alt="Illustration of neighbors preparing boxes of essential supplies">
+            </div>
+            <div class="previous-work-content">
+              <span class="previous-work-type">Illustrative example</span>
+              <h3>Essential supplies, coordinated locally</h3>
+              <p>Neighbors could organize useful supplies and coordinate safe delivery through a shared task.</p>
+            </div>
+          </article>
+          <article class="previous-work-card previous-work-example">
+            <div class="previous-work-media">
+              <img src="assets/previous-work-cleanup.svg"
+                   alt="Illustration of neighbors working together to clean a shared outdoor space">
+            </div>
+            <div class="previous-work-content">
+              <span class="previous-work-type">Illustrative example</span>
+              <h3>A cleaner shared space</h3>
+              <p>Community members could plan a neighborhood clean-up and keep volunteers updated on progress.</p>
+            </div>
+          </article>
+          <article class="previous-work-card previous-work-example">
+            <div class="previous-work-media">
+              <img src="assets/previous-work-checkin.svg"
+                   alt="Illustration of a volunteer checking in with a neighbor">
+            </div>
+            <div class="previous-work-content">
+              <span class="previous-work-type">Illustrative example</span>
+              <h3>Neighbors checking in</h3>
+              <p>A coordinated check-in task could help connect neighbors with local support when they need it.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== TESTIMONIALS ===================== -->
   <section class="section testimonials">
     <div class="container">
@@ -464,11 +520,25 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Attachments (Photos, Documents)</label>
+                    <label class="form-label" for="emergencyFiles">Photo attachment (optional)</label>
                     <input type="file"
                            id="emergencyFiles"
                            class="form-control form-control-modern"
-                           multiple>
+                           accept="image/jpeg,image/png,image/webp,image/gif">
+                    <small class="form-text text-muted">If you opt in to sharing this story, upload only a photo that is okay to show publicly.</small>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="shareResolvedWork">
+                    <label class="form-check-label small" for="shareResolvedWork">If resolved, allow a public summary and any attached photo to appear in Previous Works.</label>
+                    <small class="form-text text-muted d-block">Optional and off by default. Share only details and a photo you have permission to publish.</small>
+                </div>
+                <div class="mb-3 d-none" id="resolvedWorkSummaryField">
+                    <label class="form-label" for="resolvedWorkSummary">Public story summary</label>
+                    <textarea id="resolvedWorkSummary" class="form-control form-control-modern" rows="3"
+                              minlength="20" maxlength="500"
+                              placeholder="Write a short, anonymized summary suitable for anyone to read"></textarea>
+                    <small class="form-text text-muted">This summary and the attached photo may be shown publicly after resolution. Do not include names, faces, exact addresses, contact, medical details, or location metadata.</small>
                 </div>
 
                 <div class="alert alert-warning-soft mb-3">
@@ -533,7 +603,7 @@
     <div class="col-lg-7">
       <form id="offerHelpForm" class="form-modern">
         <div class="mb-3">
-          <label class="form-label">I am a...</label>
+          <label class="form-label" for="helperType">I want to help as...</label>
           <select id="helperType" class="form-select form-control-modern" required>
             <option value="">Select</option>
             <option value="Individual Volunteer">Individual Volunteer</option>
@@ -543,49 +613,92 @@
         </div>
 
         <div class="mb-3">
-          <label class="form-label">Full Name / Organization Name</label>
+          <label class="form-label" for="helperName">Your full name</label>
           <input type="text"
                  id="helperName"
                  class="form-control form-control-modern"
-                 placeholder="Your full name or organization"
+                 placeholder="Your full name"
+                 maxlength="120"
                  required>
         </div>
 
+        <div class="mb-3 d-none" id="helperOrganizationField">
+          <label class="form-label" for="helperOrganizationName">Organization name</label>
+          <input type="text"
+                 id="helperOrganizationName"
+                 class="form-control form-control-modern"
+                 placeholder="Name of your NGO or organization"
+                 maxlength="200">
+        </div>
+
         <div class="mb-3">
-          <label class="form-label">Primary Location</label>
+          <label class="form-label" for="helperLocation">Service area</label>
           <input type="text"
                  id="helperLocation"
                  class="form-control form-control-modern"
                  placeholder="City / area (e.g., Dhaka)"
+                 maxlength="255"
                  required>
         </div>
 
         <div class="mb-3">
-          <label class="form-label">Skills / Resources</label>
+          <label class="form-label" for="helperSkills">Skills or resources you can offer</label>
           <textarea id="helperSkills"
                     class="form-control form-control-modern"
                     rows="3"
-                    placeholder="e.g., First aid, medical supplies, vehicles, food packs"
+                    maxlength="3000"
+                    placeholder="e.g., First aid, transport, food supplies, translation"
                     required></textarea>
         </div>
 
         <div class="mb-3">
-          <label class="form-label">Availability</label>
+          <label class="form-label" for="helperAvailability">Availability</label>
           <select id="helperAvailability" class="form-select form-control-modern" required>
             <option value="">Select</option>
-            <option value="Anytime (on call)">Anytime (on call)</option>
+            <option value="On call">On call</option>
             <option value="Weekdays">Weekdays</option>
             <option value="Weekends">Weekends</option>
             <option value="Evenings only">Evenings only</option>
             <option value="Occasionally">Occasionally</option>
+            <option value="One-time donation">One-time donation</option>
           </select>
         </div>
 
-        <!-- status message -->
-        <div id="offerHelpMessage" class="alert d-none mt-2"></div>
+        <div class="mb-3">
+          <label class="form-label" for="helperExperience">Relevant experience (optional)</label>
+          <textarea id="helperExperience"
+                    class="form-control form-control-modern"
+                    rows="2"
+                    maxlength="3000"
+                    placeholder="Share relevant training, experience, or community work"></textarea>
+        </div>
 
-        <button type="submit" class="btn btn-accent btn-modern w-100">
-          <i class="fas fa-hands-helping me-2"></i>Register as a Helper
+        <div class="mb-3">
+          <label class="form-label" for="helperMotivation">Why would you like to help?</label>
+          <textarea id="helperMotivation"
+                    class="form-control form-control-modern"
+                    rows="3"
+                    minlength="20"
+                    maxlength="3000"
+                    placeholder="Tell us what kind of support you hope to provide"
+                    required></textarea>
+        </div>
+
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="helperConsent" required>
+          <label class="form-check-label" for="helperConsent">
+            I confirm these details are accurate and agree to follow UNITY AID's safety guidelines.
+          </label>
+        </div>
+
+        <div class="small text-muted mb-3">
+          Application details are reviewed by administrators. Never include passwords, OTPs, or banking information.
+        </div>
+
+        <div id="offerHelpMessage" class="alert d-none mt-2" role="status" aria-live="polite"></div>
+
+        <button type="submit" class="btn btn-accent btn-modern w-100" id="offerHelpSubmit">
+          <i class="fas fa-hands-helping me-2"></i>Submit application
         </button>
       </form>
     </div>
@@ -614,10 +727,10 @@
         </ul>
 
         <div class="border-top pt-3 mt-3">
-          <h6 class="text-muted mb-2">Already part of an NGO?</h6>
+          <h6 class="text-muted mb-2">Need an official NGO workspace?</h6>
           <p class="small mb-2">
-            Ask your organization admin to create an official NGO account. You will then receive an
-            invite to join their team inside UNITY AID.
+            Submit an organization application above to request an approved NGO account. Team invitations
+            and a dedicated organization workspace are not available yet.
           </p>
           <!-- IMPORTANT: ID added so JS can bind -->
           <button type="button"
@@ -785,6 +898,24 @@
             <div class="form-text text-muted small">
               This can represent a stipend amount or points; leave 0 for fully voluntary tasks.
             </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="jobImage">Photo (optional)</label>
+            <input type="file" id="jobImage" class="form-control form-control-modern"
+                   accept="image/jpeg,image/png,image/webp,image/gif">
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="shareCompletedJob">
+            <label class="form-check-label small" for="shareCompletedJob">If completed, allow a public summary and any attached photo to appear in Previous Works.</label>
+            <small class="form-text text-muted d-block">Optional and off by default. Share only details and a photo you have permission to publish.</small>
+          </div>
+          <div class="mb-3 d-none" id="jobPublicSummaryField">
+            <label class="form-label" for="jobPublicSummary">Public story summary</label>
+            <textarea id="jobPublicSummary" class="form-control form-control-modern" rows="3"
+                      minlength="20" maxlength="500"
+                      placeholder="Write a short, anonymized summary suitable for anyone to read"></textarea>
+            <small class="form-text text-muted">This summary and the attached photo may be shown publicly after completion. Do not include names, faces, exact addresses, contact details, or location metadata.</small>
           </div>
 
           <div class="alert alert-warning-soft small mb-3">
@@ -1195,6 +1326,57 @@
       </div>
     </div>
   </div>
+
+  <div class="card-modern mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div>
+        <h4 class="mb-1"><i class="fas fa-sliders me-2"></i>Platform management</h4>
+        <p class="small text-muted mb-0">View and manage every member, help request, community task, and resource.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <label class="visually-hidden" for="adminManageType">Choose records</label>
+        <select class="form-select form-select-sm" id="adminManageType">
+          <option value="users">Members</option>
+          <option value="requests">Help requests</option>
+          <option value="jobs">Community tasks</option>
+          <option value="resources">Resources</option>
+        </select>
+        <input class="form-control form-control-sm" id="adminManageSearch" type="search"
+               placeholder="Search records" aria-label="Search management records">
+        <button type="button" class="btn btn-outline-light btn-sm" id="adminManageRefreshBtn">
+          <i class="fas fa-rotate-right me-1"></i>Refresh
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="adminManageAddBtn">
+          <i class="fas fa-plus me-1"></i>Add new
+        </button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-modern table-sm align-middle mb-0">
+        <thead id="adminManageTableHead"></thead>
+        <tbody id="adminManageTableBody">
+          <tr><td class="text-muted small">Loading platform records…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">
+      Deleting a member permanently removes their account and related records. Admin actions take effect immediately.
+    </p>
+  </div>
+
+  <dialog class="admin-manage-dialog" id="adminManageDialog" aria-labelledby="adminManageDialogTitle">
+    <form id="adminManageForm">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0" id="adminManageDialogTitle">Manage record</h5>
+        <button type="button" class="btn-close" id="adminManageCloseBtn" aria-label="Close"></button>
+      </div>
+      <div id="adminManageFormFields" class="admin-manage-form-fields"></div>
+      <div class="d-flex justify-content-end gap-2 mt-4">
+        <button type="button" class="btn btn-outline-light" id="adminManageCancelBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="adminManageSaveBtn">Save changes</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 
 
@@ -1614,13 +1796,17 @@
                                         <input type="password" id="authPassword" class="form-control"
                                             autocomplete="current-password"
                                             placeholder="Your password" required>
+                                        <div class="form-check mt-2">
+                                            <input type="checkbox" class="form-check-input" id="authShowPassword">
+                                            <label class="form-check-label small" for="authShowPassword">Show password</label>
+                                        </div>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center mb-3">
                                         <div class="form-check">
                                             <input type="checkbox" class="form-check-input" id="rememberMe">
                                             <label class="form-check-label small" for="rememberMe">Remember me</label>
                                         </div>
-                                        <a href="#" class="small text-muted">Forgot password?</a>
+                                        <a href="#" id="authPasswordHelp" class="small text-muted">Forgot password? Contact an administrator.</a>
                                     </div>
                                     <button type="submit" class="btn btn-primary-modern w-100 mb-2" id="loginButton">
                                         <i class="fas fa-sign-in-alt me-1"></i>Log In
@@ -1726,7 +1912,8 @@
           <li>Cases can then be routed directly to your NGO team.</li>
         </ol>
         <p class="small text-muted mb-0">
-          This flow is a placeholder for now – you can extend it later with a dedicated NGO signup form.
+          Applications are reviewed by an administrator. Approval grants the NGO account role; organization
+          workspaces and team invitations will be added in a later release.
         </p>
       </div>
     </div>

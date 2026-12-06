@@ -5,12 +5,22 @@ function loadOfferHelpPage() {
   const form = document.getElementById("offerHelpForm");
   const msg = document.getElementById("offerHelpMessage");
   const ngoBtn = document.getElementById("ngoOnboardingBtn");
+  const helperType = document.getElementById("helperType");
+  const helperName = document.getElementById("helperName");
 
   // bind form once
   if (form && !form.dataset.bound) {
     form.addEventListener("submit", submitOfferHelp);
     form.dataset.bound = "1";
   }
+  if (helperType && !helperType.dataset.bound) {
+    helperType.addEventListener("change", updateVolunteerOrganizationField);
+    helperType.dataset.bound = "1";
+  }
+  if (helperName && currentUser && !helperName.value) {
+    helperName.value = currentUser.name || "";
+  }
+  updateVolunteerOrganizationField();
 
   if (msg) {
     msg.classList.add("d-none");
@@ -30,12 +40,41 @@ function loadOfferHelpPage() {
   loadMyCommitments().catch(console.error);
 }
 
+function updateVolunteerOrganizationField() {
+  const helperType = document.getElementById("helperType");
+  const wrapper = document.getElementById("helperOrganizationField");
+  const input = document.getElementById("helperOrganizationName");
+  if (!helperType || !wrapper || !input) return;
+  const isOrganization = helperType.value === "NGO / Organization";
+  const isDonor = helperType.value === "Donor";
+  wrapper.classList.toggle("d-none", !isOrganization && !isDonor);
+  input.required = isOrganization;
+  if (!isOrganization && !isDonor) input.value = "";
+  const label = wrapper.querySelector("label");
+  if (label) {
+    label.textContent = isDonor ? "Donor group or organization (optional)" : "Organization name";
+  }
+}
+
+function normalizeVolunteerApplicationType(value) {
+  const legacyTypes = {
+    Volunteer: "Individual Volunteer",
+    NGO: "NGO / Organization"
+  };
+  const normalized = legacyTypes[value] || value;
+  return ["Individual Volunteer", "NGO / Organization", "Donor"].includes(normalized)
+    ? normalized
+    : "Individual Volunteer";
+}
+
 /* --------------------- Volunteer application submit ---------------------- */
 
 async function submitOfferHelp(e) {
   e.preventDefault();
 
   const msg = document.getElementById("offerHelpMessage");
+  const form = document.getElementById("offerHelpForm");
+  const submitButton = document.getElementById("offerHelpSubmit");
 
   if (!authToken) {
     if (msg) {
@@ -49,18 +88,25 @@ async function submitOfferHelp(e) {
 
   const payload = {
     helper_type: document.getElementById("helperType").value,
-    name: document.getElementById("helperName").value,
-    location: document.getElementById("helperLocation").value,
-    skills: document.getElementById("helperSkills").value,
-    availability: document.getElementById("helperAvailability").value
+    contact_name: document.getElementById("helperName").value.trim(),
+    organization_name: document.getElementById("helperOrganizationName").value.trim(),
+    location: document.getElementById("helperLocation").value.trim(),
+    skills: document.getElementById("helperSkills").value.trim(),
+    availability: document.getElementById("helperAvailability").value,
+    experience: document.getElementById("helperExperience").value.trim(),
+    motivation: document.getElementById("helperMotivation").value.trim(),
+    consent: document.getElementById("helperConsent").checked
   };
 
   if (
     !payload.helper_type ||
-    !payload.name ||
+    !payload.contact_name ||
     !payload.location ||
     !payload.skills ||
-    !payload.availability
+    !payload.availability ||
+    payload.motivation.length < 20 ||
+    !payload.consent ||
+    (payload.helper_type === "NGO / Organization" && !payload.organization_name)
   ) {
     if (msg) {
       msg.className = "alert alert-warning mt-2";
@@ -70,19 +116,19 @@ async function submitOfferHelp(e) {
     return;
   }
 
+  if (form && !form.reportValidity()) return;
   if (msg) msg.classList.add("d-none");
+  if (submitButton) submitButton.disabled = true;
 
   try {
-    // backend route for volunteer application
-    const result = await fetchAPI("/volunteer/apply", {
+    await fetchAPI("/volunteer/apply", {
       method: "POST",
       body: JSON.stringify(payload)
     });
 
     if (msg) {
-      msg.className = "alert alert-info mt-2";
-      msg.textContent =
-        "Application submitted. Waiting for admin approval.";
+      msg.className = "alert alert-success mt-2";
+      msg.textContent = "Application submitted. You can track its status here.";
       msg.classList.remove("d-none");
     }
     showToast(
@@ -90,7 +136,12 @@ async function submitOfferHelp(e) {
       "Admin will review your request shortly."
     );
 
-    document.getElementById("offerHelpForm").reset();
+    if (form) form.reset();
+    if (document.getElementById("helperName") && currentUser) {
+      document.getElementById("helperName").value = currentUser.name || "";
+    }
+    updateVolunteerOrganizationField();
+    await refreshVolunteerStatusBanner();
   } catch (err) {
     console.error("Offer help error:", err);
     if (msg) {
@@ -100,6 +151,8 @@ async function submitOfferHelp(e) {
       msg.classList.remove("d-none");
     }
     showToast("Error", err.message || "Failed to register as helper.");
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
 }
 
@@ -111,16 +164,10 @@ async function refreshVolunteerStatusBanner() {
   const container = form ? form.parentElement : null;
   if (!authToken || !currentUser || !container) return;
 
-  // Do NOT show volunteer banners for admins
-  if (currentUser.is_admin) {
-    return;
-  }
-
-  // Helper: remove any existing status banner so we don't duplicate
   const prevBanner = container.querySelector("#volunteerStatusBanner");
   if (prevBanner) prevBanner.remove();
+  form.style.display = "";
 
-  // Helper: inject banner before the form
   const insertBanner = (html, hideForm = false) => {
     const wrapper = document.createElement("div");
     wrapper.innerHTML = html.trim();
@@ -130,102 +177,127 @@ async function refreshVolunteerStatusBanner() {
     form.style.display = hideForm ? "none" : "";
   };
 
+  if (currentUser.role === "Admin") {
+    insertBanner(`
+      <div id="volunteerStatusBanner" class="card-modern mb-3">
+        <h5 class="mb-2"><i class="fas fa-shield-halved me-2"></i>Administrator account</h5>
+        <p class="mb-0">Administrator accounts do not need a helper application.</p>
+      </div>
+    `, true);
+    return;
+  }
+
   const userName = escapeHtmlOffer(currentUser.name || "volunteer");
   const role = (currentUser.role || "").toLowerCase();
 
-  // 1) Already a volunteer → simple "approved" banner, hide form
-  if (role === "volunteer" || role === "worker") {
+  if (["volunteer", "worker", "ngo", "donor"].includes(role)) {
+    const roleLabel = role === "ngo" ? "organization partner"
+      : role === "donor" ? "community donor"
+        : "approved volunteer";
     const bannerHtml = `
       <div id="volunteerStatusBanner" class="card-modern mb-3">
         <h5 class="mb-2">
           <i class="fas fa-check-circle text-success me-2"></i>
-          You are an approved volunteer
+          Your ${roleLabel} access is active
         </h5>
         <p class="mb-2">
-          Thank you, <strong>${userName}</strong>.
-          Your volunteer role is active. You no longer need to fill in the registration form.
+          Thank you, <strong>${userName}</strong>. You do not need to submit another application.
         </p>
-        <ul class="small mb-0">
-          <li>Accept tasks from the <strong>Community Jobs</strong> page.</li>
-          <li>Respond to emergencies from the <strong>Request Help</strong> page or map.</li>
-        </ul>
+        ${role === "volunteer" || role === "worker" ? `
+          <ul class="small mb-0">
+            <li>Accept tasks from the <strong>Community Jobs</strong> page.</li>
+            <li>Respond to requests from the <strong>Offer Help</strong> page or map.</li>
+          </ul>` : `
+          <p class="small mb-0">Sign out and back in to refresh your account permissions.</p>`}
       </div>
     `;
     insertBanner(bannerHtml, true);
     return;
   }
 
-  // 2) Not a volunteer yet → check latest application status
   try {
     const result = await fetchAPI("/volunteer/my-application");
     const app = result && result.application;
     if (!app || !app.status) {
-      // No application or unknown shape ⇒ nothing special
+      if (currentUser.name) {
+        document.getElementById("helperName").value = currentUser.name;
+      }
       form.style.display = "";
       return;
     }
 
     const status = (app.status || "").toLowerCase();
+    const applicationRole = normalizeVolunteerApplicationType(
+      app.desired_role || "Individual Volunteer"
+    );
     const submittedAt = app.created_at
       ? new Date(app.created_at).toLocaleString()
       : "";
 
     if (status === "pending") {
       const bannerHtml = `
-        <div id="volunteerStatusBanner" class="card-modern mb-3">
+        <div id="volunteerStatusBanner" class="card-modern mb-3 volunteer-application-status">
           <h5 class="mb-2">
             <i class="fas fa-hourglass-half text-warning me-2"></i>
-            Volunteer application pending review
+            Application under review
           </h5>
           <p class="mb-2">
-            Thank you, <strong>${userName}</strong>. We have received your
-            volunteer application and an admin is reviewing it.
+            Thank you, <strong>${userName}</strong>. Your ${escapeHtmlOffer(applicationRole.toLowerCase())}
+            application is safely submitted. We’ll notify you when it’s reviewed.
           </p>
-          <ul class="small mb-0">
-            ${submittedAt ? `<li>Submitted: ${submittedAt}</li>` : ""}
-            <li>You’ll receive a notification once your application is approved.</li>
-            <li>You can still browse <strong>Requests</strong> and <strong>Resources</strong> in the meantime.</li>
-          </ul>
+          <div class="volunteer-application-progress" aria-label="Application status">
+            <span class="is-complete"><i class="fas fa-check-circle" aria-hidden="true"></i> Submitted</span>
+            <span class="is-current"><i class="fas fa-hourglass-half" aria-hidden="true"></i> In review</span>
+            <span><i class="far fa-circle" aria-hidden="true"></i> Decision</span>
+          </div>
+          ${submittedAt ? `<p class="small text-muted mb-0">Submitted: ${escapeHtmlOffer(submittedAt)}</p>` : ""}
         </div>
       `;
-      insertBanner(bannerHtml, true); // hide form while pending
+      insertBanner(bannerHtml, true);
     } else if (status === "rejected") {
+      document.getElementById("helperType").value = applicationRole;
+      document.getElementById("helperName").value = app.contact_name || currentUser.name || "";
+      document.getElementById("helperOrganizationName").value = app.organization_name || "";
+      document.getElementById("helperLocation").value = app.location_text || "";
+      document.getElementById("helperSkills").value = app.skills || "";
+      document.getElementById("helperAvailability").value = app.availability || "";
+      document.getElementById("helperExperience").value = app.experience || "";
+      document.getElementById("helperMotivation").value = app.motivation || "";
+      updateVolunteerOrganizationField();
       const reason = app.review_note || "";
       const bannerHtml = `
-        <div id="volunteerStatusBanner" class="card-modern mb-3">
+        <div id="volunteerStatusBanner" class="card-modern mb-3 volunteer-application-status">
           <h5 class="mb-2">
             <i class="fas fa-exclamation-circle text-danger me-2"></i>
-            Volunteer application not approved
+            Application needs an update
           </h5>
           <p class="mb-2">
-            Your previous volunteer application was not approved.
-            You may review the feedback below and submit a new application.
+            Your previous ${escapeHtmlOffer(applicationRole.toLowerCase())} application was not approved.
+            Your answers are restored below so you can update them and apply again.
           </p>
           ${
             reason
-              ? `<p class="small mb-0 text-soft"><strong>Note:</strong> ${escapeHtmlOffer(reason)}</p>`
+              ? `<p class="small mb-0 text-soft"><strong>Review note:</strong> ${escapeHtmlOffer(reason)}</p>`
               : ""
           }
         </div>
       `;
-      insertBanner(bannerHtml, false); // keep form visible so they can re-apply
+      insertBanner(bannerHtml, false);
     } else if (status === "approved") {
-      // Edge case: backend says approved but role not yet refreshed in token
       const bannerHtml = `
-        <div id="volunteerStatusBanner" class="card-modern mb-3">
+        <div id="volunteerStatusBanner" class="card-modern mb-3 volunteer-application-status">
           <h5 class="mb-2">
             <i class="fas fa-check-circle text-success me-2"></i>
-            Volunteer application approved
+            Application approved
           </h5>
           <p class="mb-2">
-            Your volunteer application has been approved. Please log out and log back in
-            if you don’t yet see the full volunteer features.
+            Your ${escapeHtmlOffer(applicationRole.toLowerCase())} application is approved.
+            Sign out and back in to refresh your account permissions.
           </p>
         </div>
       `;
       insertBanner(bannerHtml, true);
     } else {
-      // Unknown status – just show form normally
       form.style.display = "";
     }
   } catch (err) {

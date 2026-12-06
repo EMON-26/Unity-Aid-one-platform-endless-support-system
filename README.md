@@ -26,7 +26,7 @@ UNITY AID is a community-help platform built with Express, MySQL, and a static H
    npm run init-db
    ```
 
-   The schema is designed to be re-run without dropping tables or records. It creates the workflow and safety tables and conditionally adds the request contact-sharing and community-job workflow fields when they are missing.
+   The schema is designed to be re-run without dropping tables or records. It creates the workflow and safety tables and conditionally adds request contact-sharing, previous-work consent/story, community-job workflow, and volunteer application detail fields when they are missing.
 
 4. Start the server:
 
@@ -79,6 +79,9 @@ Map and address-autocomplete features need a Google Maps JavaScript API key. Set
 - Saved location is private and used for approximate distance matching. Public map visibility is a separate opt-in.
 - Request contact numbers are only shared with the requester and assigned helper when the requester explicitly opts in.
 - Members can report requests or accounts and block other members. Administrators can review the moderation queue.
+- The homepage Previous Works section shows only resolved requests or completed tasks whose owner opted in and supplied a separate public summary. Account names, original titles, and exact locations are excluded; photos are included only when present and sharing was approved. The built-in showcase examples are illustrative, not real cases.
+- Volunteer, NGO, and donor applications capture service area, offered skills/resources, availability, experience, motivation, and safety consent. Administrators review the details and leave a note when rejecting; approval grants the matching account role.
+- The administrator workspace can list, add, edit, and delete members, help requests, community tasks, and resources. Admins can reset a member password by entering a new one in the member editor; leaving it blank keeps the current password. Passwords are never displayed or retrievable. Deleting a member also deletes linked account records; the last active administrator cannot be demoted or removed.
 
 ## Daily database backup to a Windows PC
 

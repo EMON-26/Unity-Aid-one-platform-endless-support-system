@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS `emergency_request`
   `share_contact` tinyint
 (1)   NOT NULL DEFAULT 0,
   `image_url`     text         DEFAULT NULL,
+  `show_in_previous_works` tinyint
+(1)   NOT NULL DEFAULT 0,
+  `previous_work_summary` text DEFAULT NULL,
   `created_at`    timestamp    NOT NULL DEFAULT current_timestamp
 (),
   `assigned_at`   timestamp    NULL DEFAULT NULL,
@@ -160,6 +163,9 @@ CREATE TABLE IF NOT EXISTS `community_job`
   `worker_id`        varchar
 (64)  DEFAULT NULL,
   `image_url`        text         DEFAULT NULL,
+  `show_in_previous_works` tinyint
+(1)  NOT NULL DEFAULT 0,
+  `previous_work_summary` text DEFAULT NULL,
   `posted_at`        timestamp    NOT NULL DEFAULT current_timestamp
 (),
   `assigned_at`      timestamp    NULL DEFAULT NULL,
@@ -240,9 +246,18 @@ CREATE TABLE IF NOT EXISTS `volunteer_application`
 (64)  NOT NULL,
   `desired_role` varchar
 (100) DEFAULT NULL,
+  `contact_name` varchar
+(120) DEFAULT NULL,
+  `organization_name` varchar
+(200) DEFAULT NULL,
+  `location_text` varchar
+(255) DEFAULT NULL,
   `skills`       text         DEFAULT NULL,
   `availability` varchar
 (100) DEFAULT NULL,
+  `experience`   text         DEFAULT NULL,
+  `motivation`   text         DEFAULT NULL,
+  `consent_at`   timestamp    NULL DEFAULT NULL,
   `document_url` text         DEFAULT NULL,
   `status`       varchar
 (32)  NOT NULL DEFAULT 'Pending', -- Pending | Approved | Rejected
@@ -683,6 +698,156 @@ SET @upgrade_job_completed_at = IF(
 PREPARE upgrade_job_completed_at FROM @upgrade_job_completed_at;
 EXECUTE upgrade_job_completed_at;
 DEALLOCATE PREPARE upgrade_job_completed_at;
+
+SET @has_request_previous_work_consent = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'emergency_request'
+    AND COLUMN_NAME = 'show_in_previous_works'
+);
+SET @upgrade_request_previous_work_consent = IF(
+  @has_request_previous_work_consent = 0,
+  'ALTER TABLE emergency_request ADD COLUMN show_in_previous_works TINYINT(1) NOT NULL DEFAULT 0',
+  'SELECT 1'
+);
+PREPARE upgrade_request_previous_work_consent FROM @upgrade_request_previous_work_consent;
+EXECUTE upgrade_request_previous_work_consent;
+DEALLOCATE PREPARE upgrade_request_previous_work_consent;
+
+SET @has_job_previous_work_consent = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'community_job'
+    AND COLUMN_NAME = 'show_in_previous_works'
+);
+SET @upgrade_job_previous_work_consent = IF(
+  @has_job_previous_work_consent = 0,
+  'ALTER TABLE community_job ADD COLUMN show_in_previous_works TINYINT(1) NOT NULL DEFAULT 0',
+  'SELECT 1'
+);
+PREPARE upgrade_job_previous_work_consent FROM @upgrade_job_previous_work_consent;
+EXECUTE upgrade_job_previous_work_consent;
+DEALLOCATE PREPARE upgrade_job_previous_work_consent;
+
+SET @has_request_previous_work_summary = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'emergency_request'
+    AND COLUMN_NAME = 'previous_work_summary'
+);
+SET @upgrade_request_previous_work_summary = IF(
+  @has_request_previous_work_summary = 0,
+  'ALTER TABLE emergency_request ADD COLUMN previous_work_summary TEXT DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_request_previous_work_summary FROM @upgrade_request_previous_work_summary;
+EXECUTE upgrade_request_previous_work_summary;
+DEALLOCATE PREPARE upgrade_request_previous_work_summary;
+
+SET @has_job_previous_work_summary = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'community_job'
+    AND COLUMN_NAME = 'previous_work_summary'
+);
+SET @upgrade_job_previous_work_summary = IF(
+  @has_job_previous_work_summary = 0,
+  'ALTER TABLE community_job ADD COLUMN previous_work_summary TEXT DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_job_previous_work_summary FROM @upgrade_job_previous_work_summary;
+EXECUTE upgrade_job_previous_work_summary;
+DEALLOCATE PREPARE upgrade_job_previous_work_summary;
+
+SET @has_volunteer_contact_name = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'contact_name'
+);
+SET @upgrade_volunteer_contact_name = IF(
+  @has_volunteer_contact_name = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN contact_name VARCHAR(120) DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_contact_name FROM @upgrade_volunteer_contact_name;
+EXECUTE upgrade_volunteer_contact_name;
+DEALLOCATE PREPARE upgrade_volunteer_contact_name;
+
+SET @has_volunteer_organization_name = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'organization_name'
+);
+SET @upgrade_volunteer_organization_name = IF(
+  @has_volunteer_organization_name = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN organization_name VARCHAR(200) DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_organization_name FROM @upgrade_volunteer_organization_name;
+EXECUTE upgrade_volunteer_organization_name;
+DEALLOCATE PREPARE upgrade_volunteer_organization_name;
+
+SET @has_volunteer_location = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'location_text'
+);
+SET @upgrade_volunteer_location = IF(
+  @has_volunteer_location = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN location_text VARCHAR(255) DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_location FROM @upgrade_volunteer_location;
+EXECUTE upgrade_volunteer_location;
+DEALLOCATE PREPARE upgrade_volunteer_location;
+
+SET @has_volunteer_experience = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'experience'
+);
+SET @upgrade_volunteer_experience = IF(
+  @has_volunteer_experience = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN experience TEXT DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_experience FROM @upgrade_volunteer_experience;
+EXECUTE upgrade_volunteer_experience;
+DEALLOCATE PREPARE upgrade_volunteer_experience;
+
+SET @has_volunteer_motivation = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'motivation'
+);
+SET @upgrade_volunteer_motivation = IF(
+  @has_volunteer_motivation = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN motivation TEXT DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_motivation FROM @upgrade_volunteer_motivation;
+EXECUTE upgrade_volunteer_motivation;
+DEALLOCATE PREPARE upgrade_volunteer_motivation;
+
+SET @has_volunteer_consent_at = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'volunteer_application'
+    AND COLUMN_NAME = 'consent_at'
+);
+SET @upgrade_volunteer_consent_at = IF(
+  @has_volunteer_consent_at = 0,
+  'ALTER TABLE volunteer_application ADD COLUMN consent_at TIMESTAMP NULL DEFAULT NULL',
+  'SELECT 1'
+);
+PREPARE upgrade_volunteer_consent_at FROM @upgrade_volunteer_consent_at;
+EXECUTE upgrade_volunteer_consent_at;
+DEALLOCATE PREPARE upgrade_volunteer_consent_at;
 
 COMMIT;
 

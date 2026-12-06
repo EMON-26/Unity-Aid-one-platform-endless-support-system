@@ -30,6 +30,13 @@ function loadJobsPage() {
     postJobForm.dataset.bound = '1';
   }
 
+  const shareCompletedJob = document.getElementById('shareCompletedJob');
+  if (shareCompletedJob && !shareCompletedJob.dataset.bound) {
+    shareCompletedJob.addEventListener('change', updateJobPreviousWorkSummary);
+    shareCompletedJob.dataset.bound = '1';
+  }
+  updateJobPreviousWorkSummary();
+
   // Load initial jobs
   loadJobsList();
 }
@@ -225,9 +232,20 @@ function openPostJobModal() {
   // reset form each time
   const form = document.getElementById('postJobForm');
   if (form) form.reset();
+  updateJobPreviousWorkSummary();
 
   const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
   modal.show();
+}
+
+function updateJobPreviousWorkSummary() {
+  const shareToggle = document.getElementById('shareCompletedJob');
+  const summaryField = document.getElementById('jobPublicSummaryField');
+  const summaryInput = document.getElementById('jobPublicSummary');
+  if (!shareToggle || !summaryField || !summaryInput) return;
+  summaryField.classList.toggle('d-none', !shareToggle.checked);
+  summaryInput.required = shareToggle.checked;
+  if (!shareToggle.checked) summaryInput.value = '';
 }
 
 async function submitNewJob(e) {
@@ -244,6 +262,9 @@ async function submitNewJob(e) {
   const descEl = document.getElementById('jobDescription');
   const valEl = document.getElementById('jobValue');
   const durationEl = document.getElementById('jobDuration');
+  const imageEl = document.getElementById('jobImage');
+  const shareCompletedJob = document.getElementById('shareCompletedJob');
+  const publicSummaryEl = document.getElementById('jobPublicSummary');
 
   const payload = {
     title: titleEl ? titleEl.value.trim() : '',
@@ -251,7 +272,8 @@ async function submitNewJob(e) {
     location: locEl ? locEl.value.trim() : '',
     description: descEl ? descEl.value.trim() : '',
     value: valEl && valEl.value !== '' ? Number(valEl.value) : 0,
-    duration_estimate: durationEl ? durationEl.value.trim() : ''
+    duration_estimate: durationEl ? durationEl.value.trim() : '',
+    previous_work_summary: publicSummaryEl ? publicSummaryEl.value.trim() : ''
   };
 
   if (!payload.title || !payload.category || !payload.location || !payload.description) {
@@ -260,9 +282,16 @@ async function submitNewJob(e) {
   }
 
   try {
+    const formData = new FormData();
+    Object.entries(payload).forEach(([key, value]) => formData.append(key, String(value)));
+    formData.append('show_in_previous_works', String(Boolean(shareCompletedJob && shareCompletedJob.checked)));
+    if (imageEl && imageEl.files && imageEl.files[0]) {
+      formData.append('image', imageEl.files[0]);
+    }
+
     await fetchAPI('/jobs', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: formData
     });
 
     showToast('Job posted', 'Your community job has been created.');

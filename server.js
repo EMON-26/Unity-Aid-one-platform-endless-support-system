@@ -130,6 +130,10 @@ function signToken(payload) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 }
 
+function isEnabled(value) {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
 // optional auth, attaches req.user (from DB) or null
 async function verifyToken(req, res, next) {
   const auth = req.headers.authorization;
@@ -216,6 +220,25 @@ async function createNotification(userId, title, body) {
   } catch (err) {
     console.error('Notification insert error:', err.message);
   }
+}
+
+async function ensureAssignmentConversation(executor, title, participant1, participant2) {
+  const [[existing]] = await executor.query(
+    `SELECT chat_id FROM chat_conversations
+     WHERE title = ?
+       AND ((participant1 = ? AND participant2 = ?) OR (participant1 = ? AND participant2 = ?))
+     LIMIT 1`,
+    [title, participant1, participant2, participant2, participant1]
+  );
+  if (existing) return existing.chat_id;
+  const chatId = `chat-${crypto.randomUUID()}`;
+  await executor.query(
+    `INSERT INTO chat_conversations
+     (chat_id, participant1, participant2, title, created_at, updated_at)
+     VALUES (?, ?, ?, ?, NOW(), NOW())`,
+    [chatId, participant1, participant2, title]
+  );
+  return chatId;
 }
 
 async function getUserRole(userId) {
@@ -675,7 +698,12 @@ app.get('/api/requests/:id/updates', requireAuth, async (req, res) => {
 
 app.post('/api/requests', requireAuth, imageUpload('image'), async (req, res) => {
   const uid = req.authPayload.id;
-  const { category, urgency_level, location, description, lat, lng, contact_number, share_contact } = req.body || {};
+  const {
+    category, urgency_level, location, description, lat, lng, contact_number, share_contact,
+    show_in_previous_works, previous_work_summary
+  } = req.body || {};
+  const sharePreviousWork = isEnabled(show_in_previous_works);
+  const publicSummary = String(previous_work_summary || '').trim();
   const allowedUrgencies = ['Critical', 'High', 'Medium', 'Low'];
   const reqLat = lat === undefined || lat === '' ? null : Number(lat);
   const reqLng = lng === undefined || lng === '' ? null : Number(lng);
@@ -685,6 +713,9 @@ app.post('/api/requests', requireAuth, imageUpload('image'), async (req, res) =>
   }
   if (String(category).length > 100 || String(location).length > 255 || String(description).length > 5000) {
     return res.status(400).json({ error: 'Some request details are too long. Please shorten them and try again.' });
+  }
+  if (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500)) {
+    return res.status(400).json({ error: 'Provide a public story summary between 20 and 500 characters, or leave sharing off.' });
   }
   if ((reqLat !== null && (!Number.isFinite(reqLat) || reqLat < -90 || reqLat > 90)) ||
       (reqLng !== null && (!Number.isFinite(reqLng) || reqLng < -180 || reqLng > 180)) ||
@@ -705,10 +736,12 @@ app.post('/api/requests', requireAuth, imageUpload('image'), async (req, res) =>
       await connection.query(
         `INSERT INTO emergency_request
            (req_id, user_id, category, description, location_text, req_lat, req_lng,
-            urgency_level, status, contact_number, share_contact, image_url, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, NOW())`,
+            urgency_level, status, contact_number, share_contact, image_url,
+            show_in_previous_works, previous_work_summary, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, NOW())`,
         [reqId, uid, category, description, location, reqLat, reqLng, urgency_level,
-          safePhone, safePhone ? 1 : 0, imageUrl]
+          safePhone, safePhone ? 1 : 0, imageUrl, sharePreviousWork ? 1 : 0,
+          sharePreviousWork ? publicSummary : null]
       );
       await connection.query(
         `INSERT INTO request_updates (update_id, req_id, actor_id, status, note, created_at)
@@ -966,10 +999,50 @@ app.get('/api/jobs', verifyToken, async (req, res) => {
   }
 });
 
-app.post('/api/jobs', requireAuth, upload.none(), async (req, res) => {
+app.get('/api/community/previous-works', async (req, res) => {
+  try {
+    const [works] = await pool.query(
+      `SELECT completed_work.id, completed_work.title, completed_work.description,
+              completed_work.work_type, completed_work.image_url, completed_work.completed_at
+       FROM (
+         SELECT er.req_id AS id, 'Community help request' AS title,
+                er.previous_work_summary AS description,
+                'request' AS work_type, er.image_url, er.resolved_at AS completed_at
+         FROM emergency_request er
+         WHERE er.status = 'Resolved'
+           AND er.show_in_previous_works = 1
+           AND er.previous_work_summary IS NOT NULL
+           AND CHAR_LENGTH(TRIM(er.previous_work_summary)) >= 20
+           AND er.resolved_at IS NOT NULL
+         UNION ALL
+         SELECT j.job_id AS id, 'Community task' AS title, j.previous_work_summary AS description,
+                'job' AS work_type, j.image_url, j.completed_at
+         FROM community_job j
+         WHERE j.status = 'Completed'
+           AND j.show_in_previous_works = 1
+           AND j.previous_work_summary IS NOT NULL
+           AND CHAR_LENGTH(TRIM(j.previous_work_summary)) >= 20
+           AND j.completed_at IS NOT NULL
+       ) AS completed_work
+       ORDER BY completed_work.completed_at DESC
+       LIMIT 6`
+    );
+    res.json({ works });
+  } catch (err) {
+    console.error('Get previous works error:', err.message);
+    res.status(500).json({ error: 'Could not load previous community work.' });
+  }
+});
+
+app.post('/api/jobs', requireAuth, imageUpload('image'), async (req, res) => {
   try {
     const uid = req.authPayload.id;
-    const { title, category, value, location, description, duration_estimate } = req.body || {};
+    const {
+      title, category, value, location, description, duration_estimate, show_in_previous_works,
+      previous_work_summary
+    } = req.body || {};
+    const sharePreviousWork = isEnabled(show_in_previous_works);
+    const publicSummary = String(previous_work_summary || '').trim();
     if (!title || !category || !location || !description) {
       return res.status(400).json({ error: 'Add a title, category, location, and task description.' });
     }
@@ -977,16 +1050,22 @@ app.post('/api/jobs', requireAuth, upload.none(), async (req, res) => {
         (duration_estimate && String(duration_estimate).length > 100)) {
       return res.status(400).json({ error: 'Some job details are too long. Please shorten them.' });
     }
+    if (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500)) {
+      return res.status(400).json({ error: 'Provide a public story summary between 20 and 500 characters, or leave sharing off.' });
+    }
     const jobId = `job-${crypto.randomUUID()}`;
+    const imageUrl = req.file ? `/uploads/${path.basename(req.file.path)}` : null;
     const [[poster]] = await pool.query('SELECT latitude, longitude FROM users WHERE user_id = ?', [uid]);
 
     await pool.query(
       `INSERT INTO community_job
          (job_id, poster_id, title, description, category, value_amount, location_text,
-          job_lat, job_lng, duration_estimate, status, posted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', NOW())`,
+          job_lat, job_lng, duration_estimate, image_url, show_in_previous_works,
+          previous_work_summary, status, posted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', NOW())`,
       [jobId, uid, title, description, category, value || 0, location,
-        poster && poster.latitude, poster && poster.longitude, duration_estimate || null]
+        poster && poster.latitude, poster && poster.longitude, duration_estimate || null,
+        imageUrl, sharePreviousWork ? 1 : 0, sharePreviousWork ? publicSummary : null]
     );
 
     res.status(201).json({ success: true, jobId, message: 'Job posted' });
@@ -1151,40 +1230,109 @@ app.get('/api/resources', async (req, res) => {
 
 // Admin add resource
 app.post('/api/admin/resources', requireAuth, requireAdmin, async (req, res) => {
+  const { name, type, hotline, address, latitude, longitude, contact_person, additional_phone,
+    status, operating_hours, notes } = req.body || {};
+  const lat = latitude === '' || latitude == null ? null : Number(latitude);
+  const lng = longitude === '' || longitude == null ? null : Number(longitude);
+  if (!String(name || '').trim() || !String(type || '').trim() ||
+      String(name).length > 200 || String(type).length > 100 ||
+      String(hotline || '').length > 64 || String(address || '').length > 255 ||
+      String(contact_person || '').length > 120 || String(additional_phone || '').length > 64 ||
+      String(status || '').length > 32 || String(operating_hours || '').length > 255) {
+    return res.status(400).json({ error: 'Check the required resource name/type and field lengths.' });
+  }
+  if ((lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+      (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) ||
+      ((lat === null) !== (lng === null))) {
+    return res.status(400).json({ error: 'Enter a valid latitude and longitude together.' });
+  }
+  if (status && !['Available', 'Busy', 'Full', 'Closed'].includes(status)) {
+    return res.status(400).json({ error: 'Choose a valid resource status.' });
+  }
+
   try {
-    if (req.authPayload.role !== 'Admin') {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-    const payload = req.body;
-    const resourceId = 'res-' + Date.now();
-
+    const resourceId = `res-${crypto.randomUUID()}`;
     await pool.query(
-      `
-      INSERT INTO emergency_resource (
-        resource_id, name, type, hotline, address, latitude, longitude, 
-        contact_person, additional_phone, status, operating_hours, notes, created_at
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-    `,
-      [
-        resourceId,
-        payload.name,
-        payload.type,
-        payload.hotline,
-        payload.address,
-        payload.latitude || null,
-        payload.longitude || null,
-        payload.contact_person || null,
-        payload.additional_phone || null,
-        'Available',
-        payload.operating_hours || null,
-        payload.notes || null
-      ]
+      `INSERT INTO emergency_resource
+       (resource_id, name, type, hotline, address, latitude, longitude, contact_person,
+        additional_phone, status, operating_hours, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [resourceId, String(name).trim(), String(type).trim(), hotline || null, address || null,
+        lat, lng, contact_person || null, additional_phone || null, status || 'Available',
+        operating_hours || null, notes || null]
     );
-
-    res.json({ success: true, message: 'Resource added', resourceId });
+    res.status(201).json({ success: true, message: 'Resource added.', resourceId });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Create admin resource error:', err.message);
+    res.status(500).json({ error: 'Could not add this resource.' });
+  }
+});
+
+app.get('/api/admin/resources', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [resources] = await pool.query(
+      `SELECT resource_id AS id, name, type, hotline, address, latitude, longitude,
+              contact_person, additional_phone, status, operating_hours, notes, created_at
+       FROM emergency_resource ORDER BY created_at DESC LIMIT 500`
+    );
+    res.json({ resources });
+  } catch (err) {
+    console.error('Get admin resources error:', err.message);
+    res.status(500).json({ error: 'Could not load resources.' });
+  }
+});
+
+app.put('/api/admin/resources/:resourceId', requireAuth, requireAdmin, async (req, res) => {
+  const { name, type, hotline, address, latitude, longitude, contact_person, additional_phone,
+    status, operating_hours, notes } = req.body || {};
+  const lat = latitude === '' || latitude == null ? null : Number(latitude);
+  const lng = longitude === '' || longitude == null ? null : Number(longitude);
+  if (!String(name || '').trim() || !String(type || '').trim() ||
+      String(name).length > 200 || String(type).length > 100 ||
+      String(hotline || '').length > 64 || String(address || '').length > 255 ||
+      String(contact_person || '').length > 120 || String(additional_phone || '').length > 64 ||
+      String(operating_hours || '').length > 255) {
+    return res.status(400).json({ error: 'Resource name and type are required.' });
+  }
+  if ((lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+      (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) ||
+      ((lat === null) !== (lng === null)) ||
+      !['Available', 'Busy', 'Full', 'Closed'].includes(status)) {
+    return res.status(400).json({ error: 'Enter valid coordinates and resource status.' });
+  }
+  try {
+    const [[existing]] = await pool.query(
+      'SELECT resource_id FROM emergency_resource WHERE resource_id = ?',
+      [req.params.resourceId]
+    );
+    if (!existing) return res.status(404).json({ error: 'Resource not found.' });
+    await pool.query(
+      `UPDATE emergency_resource
+       SET name = ?, type = ?, hotline = ?, address = ?, latitude = ?, longitude = ?,
+           contact_person = ?, additional_phone = ?, status = ?, operating_hours = ?, notes = ?
+       WHERE resource_id = ?`,
+      [String(name).trim(), String(type).trim(), hotline || null, address || null, lat, lng,
+        contact_person || null, additional_phone || null, status, operating_hours || null,
+        notes || null, req.params.resourceId]
+    );
+    res.json({ success: true, message: 'Resource updated.' });
+  } catch (err) {
+    console.error('Update admin resource error:', err.message);
+    res.status(500).json({ error: 'Could not update this resource.' });
+  }
+});
+
+app.delete('/api/admin/resources/:resourceId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM emergency_resource WHERE resource_id = ?',
+      [req.params.resourceId]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Resource not found.' });
+    res.json({ success: true, message: 'Resource deleted.' });
+  } catch (err) {
+    console.error('Delete admin resource error:', err.message);
+    res.status(500).json({ error: 'Could not delete this resource.' });
   }
 });
 
@@ -1192,7 +1340,9 @@ app.post('/api/admin/resources', requireAuth, requireAdmin, async (req, res) => 
 app.get('/api/volunteer/my-application', requireAuth, async (req, res) => {
   try {
     const [[application]] = await pool.query(
-      `SELECT app_id, desired_role, status, skills, availability, review_note, created_at
+      `SELECT app_id, desired_role, contact_name, organization_name, location_text,
+              skills, availability, experience, motivation, status, review_note,
+              created_at, reviewed_at
        FROM volunteer_application
        WHERE user_id = ?
        ORDER BY created_at DESC
@@ -1207,68 +1357,100 @@ app.get('/api/volunteer/my-application', requireAuth, async (req, res) => {
 });
 
 app.post('/api/volunteer/apply', requireAuth, async (req, res) => {
+  const {
+    helper_type,
+    desired_role,
+    contact_name,
+    organization_name,
+    location,
+    skills,
+    availability,
+    experience,
+    motivation,
+    consent
+  } = req.body || {};
+  const applicationRole = desired_role || helper_type;
+  const allowedApplicationRoles = ['Individual Volunteer', 'NGO / Organization', 'Donor'];
+  const cleanContactName = String(contact_name || '').trim();
+  const cleanOrganizationName = String(organization_name || '').trim();
+  const cleanLocation = String(location || '').trim();
+  const cleanSkills = String(skills || '').trim();
+  const cleanAvailability = String(availability || '').trim();
+  const cleanExperience = String(experience || '').trim();
+  const cleanMotivation = String(motivation || '').trim();
+  if (!allowedApplicationRoles.includes(applicationRole) ||
+      !cleanContactName || cleanContactName.length > 120 ||
+      (applicationRole === 'NGO / Organization' && !cleanOrganizationName) ||
+      cleanOrganizationName.length > 200 ||
+      !cleanLocation || cleanLocation.length > 255 ||
+      !cleanSkills || cleanSkills.length > 3000 ||
+      !['On call', 'Weekdays', 'Weekends', 'Evenings only', 'Occasionally', 'One-time donation']
+        .includes(cleanAvailability) ||
+      cleanExperience.length > 3000 ||
+      cleanMotivation.length < 20 || cleanMotivation.length > 3000 ||
+      consent !== true) {
+    return res.status(400).json({ error: 'Complete the required fields, motivation, and safety consent before applying.' });
+  }
+
+  let connection;
   try {
     const uid = req.authPayload.id;
-
-    const {
-      helper_type,
-      name,
-      location,
-      skills,
-      availability,
-      desired_role
-    } = req.body || {};
-
-    const roleLabel = desired_role || helper_type || 'Volunteer';
-    const combinedSkills = location
-      ? `${skills || ''} (Location: ${location})`
-      : (skills || '');
-
-    const appId = 'app-' + Date.now();
-    const [[existing]] = await pool.query(
-      `SELECT app_id FROM volunteer_application
-       WHERE user_id = ? AND status = 'Pending'
-       LIMIT 1`,
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [[applicant]] = await connection.query(
+      'SELECT role FROM users WHERE user_id = ? FOR UPDATE',
       [uid]
     );
-    if (existing) {
+    if (!applicant) {
+      await connection.rollback();
+      return res.status(401).json({ error: 'Your account is no longer available.' });
+    }
+    if (['Admin', 'Volunteer', 'Worker', 'NGO', 'Donor'].includes(applicant.role)) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'Your account already has an approved helper or partner role.' });
+    }
+    const [existingApplications] = await connection.query(
+      `SELECT app_id FROM volunteer_application
+       WHERE user_id = ? AND status = 'Pending'
+       FOR UPDATE`,
+      [uid]
+    );
+    if (existingApplications.length) {
+      await connection.rollback();
       return res.status(409).json({ error: 'You already have an application waiting for review.' });
     }
 
-    // Save as PENDING — user is NOT volunteer yet
-    await pool.query(
-      `
-      INSERT INTO volunteer_application (
-        app_id,
-        user_id,
-        desired_role,
-        skills,
-        availability,
-        document_url,
-        status,
-        created_at
-      )
-      VALUES (?, ?, ?, ?, ?, NULL, 'Pending', NOW())
-      `,
-      [appId, uid, roleLabel, combinedSkills, availability || null]
+    const appId = `app-${crypto.randomUUID()}`;
+    await connection.query(
+      `INSERT INTO volunteer_application
+       (app_id, user_id, desired_role, contact_name, organization_name, location_text,
+        skills, availability, experience, motivation, consent_at, document_url, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NULL, 'Pending', NOW())`,
+      [appId, uid, applicationRole, cleanContactName, cleanOrganizationName || null,
+        cleanLocation, cleanSkills, cleanAvailability, cleanExperience || null, cleanMotivation]
     );
+    const [admins] = await connection.query(
+      "SELECT user_id FROM users WHERE role = 'Admin' AND approval_status = 'Approved'"
+    );
+    await connection.commit();
 
-    const [admins] = await pool.query("SELECT user_id FROM users WHERE role = 'Admin'");
     await Promise.all(admins.map((admin) => createNotification(
       admin.user_id,
-      'New volunteer application',
-      'A community member has submitted an application for review.'
+      'New community support application',
+      'A community member has submitted a volunteer, organization, or donor application for review.'
     )));
 
-    res.json({
+    res.status(201).json({
       success: true,
       applicationId: appId,
-      message: 'Volunteer application submitted. Pending admin approval.'
+      message: 'Application submitted. Pending admin review.'
     });
-
   } catch (err) {
-    console.error('Volunteer apply error', err);
-    res.status(500).json({ error: err.message });
+    if (connection) await connection.rollback();
+    console.error('Volunteer application submission error:', err.message);
+    res.status(500).json({ error: 'Could not submit your application.' });
+  } finally {
+    if (connection) connection.release();
   }
 });
 
@@ -1435,26 +1617,403 @@ app.put('/api/admin/reports/:reportId', requireAuth, requireAdmin, async (req, r
   }
 });
 
+app.get('/api/admin/jobs', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [jobs] = await pool.query(
+      `SELECT j.job_id AS id, j.job_id, j.poster_id, poster.name AS poster_name,
+              j.worker_id, worker.name AS worker_name, j.title, j.description, j.category,
+              j.value_amount, j.location_text, j.duration_estimate, j.status, j.image_url,
+              j.show_in_previous_works, j.previous_work_summary,
+              j.posted_at, j.assigned_at, j.completed_at
+       FROM community_job j
+       INNER JOIN users poster ON poster.user_id = j.poster_id
+       LEFT JOIN users worker ON worker.user_id = j.worker_id
+       ORDER BY j.posted_at DESC LIMIT 500`
+    );
+    res.json({ jobs });
+  } catch (err) {
+    console.error('Get admin jobs error:', err.message);
+    res.status(500).json({ error: 'Could not load community tasks.' });
+  }
+});
+
+app.post('/api/admin/jobs', requireAuth, requireAdmin, async (req, res) => {
+  const { poster_id, worker_id, title, description, category, value_amount, location_text,
+    duration_estimate, status, image_url, show_in_previous_works, previous_work_summary } = req.body || {};
+  const jobStatus = status || 'Open';
+  const sharePreviousWork = isEnabled(show_in_previous_works);
+  const publicSummary = String(previous_work_summary || '').trim();
+  if (!poster_id || !String(title || '').trim() || !String(description || '').trim() ||
+      !String(category || '').trim()) {
+    return res.status(400).json({ error: 'Choose a poster and provide a title, description, and category.' });
+  }
+  if (String(title).length > 255 || String(category).length > 100 ||
+      String(description).length > 5000 || String(location_text || '').length > 255 ||
+      String(duration_estimate || '').length > 100 ||
+      !['Open', 'Assigned', 'Awaiting Confirmation', 'Completed', 'Cancelled'].includes(jobStatus) ||
+      (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500))) {
+    return res.status(400).json({ error: 'Check the task details and choose a valid status.' });
+  }
+  if (['Assigned', 'Awaiting Confirmation', 'Completed'].includes(jobStatus) && !worker_id) {
+    return res.status(400).json({ error: 'Assign a worker before using this task status.' });
+  }
+  try {
+    const [[poster]] = await pool.query('SELECT user_id FROM users WHERE user_id = ?', [poster_id]);
+    if (!poster) return res.status(400).json({ error: 'The selected task poster does not exist.' });
+    if (worker_id && worker_id === poster_id) {
+      return res.status(400).json({ error: 'The task poster cannot also be its assigned worker.' });
+    }
+    if (worker_id) {
+      const [[worker]] = await pool.query(
+        "SELECT user_id FROM users WHERE user_id = ? AND role IN ('Volunteer', 'Worker')",
+        [worker_id]
+      );
+      if (!worker) return res.status(400).json({ error: 'Choose an existing volunteer or worker.' });
+    }
+
+    const jobId = `job-${crypto.randomUUID()}`;
+    await pool.query(
+      `INSERT INTO community_job
+       (job_id, poster_id, title, description, category, value_amount, location_text,
+        duration_estimate, status, worker_id, image_url, show_in_previous_works,
+        previous_work_summary, posted_at, assigned_at, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(),
+               IF(? IN ('Assigned', 'Awaiting Confirmation', 'Completed'), NOW(), NULL),
+               IF(? = 'Completed', NOW(), NULL))`,
+      [jobId, poster_id, String(title).trim(), String(description).trim(), String(category).trim(),
+        value_amount || null, location_text || null, duration_estimate || null, jobStatus,
+        worker_id || null, image_url || null, sharePreviousWork ? 1 : 0,
+        sharePreviousWork ? publicSummary : null,
+        jobStatus, jobStatus]
+    );
+    await pool.query(
+      `INSERT INTO community_job_updates (update_id, job_id, actor_id, status, note, created_at)
+       VALUES (?, ?, ?, ?, 'Task added by an administrator.', NOW())`,
+      [`update-${crypto.randomUUID()}`, jobId, req.authPayload.id, jobStatus]
+    );
+    if (worker_id && ['Assigned', 'Awaiting Confirmation', 'Completed'].includes(jobStatus)) {
+      await ensureAssignmentConversation(pool, `Job ${jobId}`, poster_id, worker_id);
+    }
+    if (worker_id && ['Assigned', 'Awaiting Confirmation'].includes(jobStatus)) {
+      await createNotification(
+        worker_id,
+        'A community task was assigned to you',
+        'Open Community Tasks to review the task and coordinate with the poster.'
+      );
+    }
+    res.status(201).json({ success: true, jobId, message: 'Community task added.' });
+  } catch (err) {
+    console.error('Create admin job error:', err.message);
+    res.status(500).json({ error: 'Could not add this community task.' });
+  }
+});
+
+app.put('/api/admin/jobs/:jobId', requireAuth, requireAdmin, async (req, res) => {
+  const { poster_id, worker_id, title, description, category, value_amount, location_text,
+    duration_estimate, status, image_url, show_in_previous_works, previous_work_summary } = req.body || {};
+  const sharePreviousWork = isEnabled(show_in_previous_works);
+  const publicSummary = String(previous_work_summary || '').trim();
+  if (!poster_id || !String(title || '').trim() || !String(description || '').trim() ||
+      !String(category || '').trim() || String(title).length > 255 ||
+      String(category).length > 100 || String(description).length > 5000 ||
+      String(location_text || '').length > 255 || String(duration_estimate || '').length > 100 ||
+      !['Open', 'Assigned', 'Awaiting Confirmation', 'Completed', 'Cancelled'].includes(status) ||
+      (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500))) {
+    return res.status(400).json({ error: 'Check the task details and choose a valid status.' });
+  }
+  if (['Assigned', 'Awaiting Confirmation', 'Completed'].includes(status) && !worker_id) {
+    return res.status(400).json({ error: 'Assign a worker before using this task status.' });
+  }
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [[job]] = await connection.query(
+      'SELECT status, poster_id, worker_id, title FROM community_job WHERE job_id = ? FOR UPDATE',
+      [req.params.jobId]
+    );
+    if (!job) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Community task not found.' });
+    }
+    const [[poster]] = await connection.query('SELECT user_id FROM users WHERE user_id = ?', [poster_id]);
+    if (!poster) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'The selected task poster does not exist.' });
+    }
+    if (worker_id && worker_id === poster_id) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'The task poster cannot also be its assigned worker.' });
+    }
+    if (worker_id) {
+      const [[worker]] = await connection.query(
+        "SELECT user_id FROM users WHERE user_id = ? AND role IN ('Volunteer', 'Worker')",
+        [worker_id]
+      );
+      if (!worker) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Choose an existing volunteer or worker.' });
+      }
+    }
+    await connection.query(
+      `UPDATE community_job
+       SET poster_id = ?, worker_id = ?, title = ?, description = ?, category = ?,
+           value_amount = ?, location_text = ?, duration_estimate = ?, status = ?, image_url = ?,
+           show_in_previous_works = ?, previous_work_summary = ?,
+           assigned_at = CASE WHEN ? IN ('Assigned', 'Awaiting Confirmation', 'Completed')
+                              THEN COALESCE(assigned_at, NOW()) WHEN ? = 'Open' THEN NULL ELSE assigned_at END,
+           completed_at = CASE WHEN ? = 'Completed' THEN COALESCE(completed_at, NOW())
+                               WHEN ? <> 'Completed' THEN NULL ELSE completed_at END
+       WHERE job_id = ?`,
+      [poster_id, worker_id || null, String(title).trim(), String(description).trim(),
+        String(category).trim(), value_amount || null, location_text || null,
+        duration_estimate || null, status, image_url || null,
+        sharePreviousWork ? 1 : 0, sharePreviousWork ? publicSummary : null,
+        status, status, status, status,
+        req.params.jobId]
+    );
+    if (job.status !== status) {
+      await connection.query(
+        `INSERT INTO community_job_updates (update_id, job_id, actor_id, status, note, created_at)
+         VALUES (?, ?, ?, ?, 'Task updated by an administrator.', NOW())`,
+        [`update-${crypto.randomUUID()}`, req.params.jobId, req.authPayload.id, status]
+      );
+    }
+    const workerChanged = job.worker_id !== (worker_id || null);
+    if (worker_id && ['Assigned', 'Awaiting Confirmation', 'Completed'].includes(status)) {
+      await ensureAssignmentConversation(connection, `Job ${req.params.jobId}`, poster_id, worker_id);
+    }
+    await connection.commit();
+    if (workerChanged && worker_id && ['Assigned', 'Awaiting Confirmation'].includes(status)) {
+      await createNotification(
+        worker_id,
+        'A community task was assigned to you',
+        `Open Community Tasks to review "${String(title).trim()}" and coordinate with the poster.`
+      );
+    }
+    res.json({ success: true, message: 'Community task updated.' });
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Update admin job error:', err.message);
+    res.status(500).json({ error: 'Could not update this community task.' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+app.delete('/api/admin/jobs/:jobId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [result] = await pool.query('DELETE FROM community_job WHERE job_id = ?', [req.params.jobId]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Community task not found.' });
+    res.json({ success: true, message: 'Community task deleted.' });
+  } catch (err) {
+    console.error('Delete admin job error:', err.message);
+    res.status(500).json({ error: 'Could not delete this community task.' });
+  }
+});
+
 app.get('/api/admin/requests', requireAuth, requireAdmin, async (req, res) => {
   try {
+    const activeOnly = req.query.scope === 'active';
     const [requests] = await pool.query(
-      `SELECT req_id AS id, category, urgency_level, location_text AS location,
-              volunteer_id, status, created_at
-       FROM emergency_request
-       WHERE status IN ('Pending', 'Assigned', 'Awaiting Confirmation')
-       ORDER BY CASE urgency_level
-                  WHEN 'Critical' THEN 0
-                  WHEN 'High' THEN 1
-                  WHEN 'Medium' THEN 2
-                  ELSE 3
-                END,
-                created_at DESC
-       LIMIT 200`
+      `SELECT r.req_id AS id, r.req_id, r.user_id, owner.name AS requester_name,
+              owner.email AS requester_email, r.volunteer_id, helper.name AS volunteer_name,
+              r.category, r.description, r.location_text, r.urgency_level, r.status,
+              r.contact_number, r.share_contact, r.image_url, r.show_in_previous_works,
+              r.previous_work_summary, r.created_at, r.assigned_at, r.resolved_at
+       FROM emergency_request r
+       INNER JOIN users owner ON owner.user_id = r.user_id
+       LEFT JOIN users helper ON helper.user_id = r.volunteer_id
+       ${activeOnly ? "WHERE r.status IN ('Pending', 'Assigned', 'Awaiting Confirmation')" : ''}
+       ORDER BY CASE r.urgency_level
+                  WHEN 'Critical' THEN 0 WHEN 'High' THEN 1
+                  WHEN 'Medium' THEN 2 ELSE 3
+                END, r.created_at DESC
+       LIMIT 500`
     );
     res.json({ requests });
   } catch (err) {
     console.error('Get admin request list error:', err.message);
-    res.status(500).json({ error: 'Could not load active requests.' });
+    res.status(500).json({ error: 'Could not load help requests.' });
+  }
+});
+
+app.post('/api/admin/requests', requireAuth, requireAdmin, async (req, res) => {
+  const { user_id, volunteer_id, category, description, location_text, urgency_level, status,
+    contact_number, share_contact, image_url, show_in_previous_works, previous_work_summary } = req.body || {};
+  const requestStatus = status || 'Pending';
+  const sharePreviousWork = isEnabled(show_in_previous_works);
+  const publicSummary = String(previous_work_summary || '').trim();
+  if (!user_id || !String(category || '').trim() || !String(description || '').trim() ||
+      !['Critical', 'High', 'Medium', 'Low'].includes(urgency_level) ||
+      !['Pending', 'Assigned', 'Awaiting Confirmation', 'Resolved', 'Cancelled'].includes(requestStatus) ||
+      String(category).length > 100 || String(description).length > 5000 ||
+      String(location_text || '').length > 255 || String(contact_number || '').length > 32 ||
+      (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500))) {
+    return res.status(400).json({ error: 'Check the request details, urgency, and status.' });
+  }
+  if (['Assigned', 'Awaiting Confirmation', 'Resolved'].includes(requestStatus) && !volunteer_id) {
+    return res.status(400).json({ error: 'Assign a volunteer before using this request status.' });
+  }
+  try {
+    const [[owner]] = await pool.query('SELECT user_id FROM users WHERE user_id = ?', [user_id]);
+    if (!owner) return res.status(400).json({ error: 'Choose an existing requester.' });
+    if (volunteer_id && volunteer_id === user_id) {
+      return res.status(400).json({ error: 'The requester cannot also be the assigned volunteer.' });
+    }
+    if (volunteer_id) {
+      const [[volunteer]] = await pool.query(
+        "SELECT user_id FROM users WHERE user_id = ? AND role IN ('Volunteer', 'Worker')",
+        [volunteer_id]
+      );
+      if (!volunteer) return res.status(400).json({ error: 'Choose an existing volunteer or worker.' });
+    }
+    const requestId = `req-${crypto.randomUUID()}`;
+    await pool.query(
+      `INSERT INTO emergency_request
+       (req_id, user_id, category, description, location_text, urgency_level, status,
+        volunteer_id, contact_number, share_contact, image_url, show_in_previous_works,
+        previous_work_summary, created_at, assigned_at, resolved_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(),
+               IF(? IN ('Assigned', 'Awaiting Confirmation'), NOW(), NULL),
+               IF(? = 'Resolved', NOW(), NULL))`,
+      [requestId, user_id, String(category).trim(), String(description).trim(),
+        location_text || null, urgency_level, requestStatus, volunteer_id || null,
+        contact_number || null, isEnabled(share_contact) ? 1 : 0, image_url || null,
+        sharePreviousWork ? 1 : 0, sharePreviousWork ? publicSummary : null,
+        requestStatus, requestStatus]
+    );
+    await pool.query(
+      `INSERT INTO request_updates (update_id, req_id, actor_id, status, note, created_at)
+       VALUES (?, ?, ?, ?, 'Request added by an administrator.', NOW())`,
+      [`update-${crypto.randomUUID()}`, requestId, req.authPayload.id, requestStatus]
+    );
+    if (volunteer_id && ['Assigned', 'Awaiting Confirmation', 'Resolved'].includes(requestStatus)) {
+      await ensureAssignmentConversation(pool, `Request ${requestId}`, user_id, volunteer_id);
+    }
+    if (volunteer_id && ['Assigned', 'Awaiting Confirmation'].includes(requestStatus)) {
+      await createNotification(
+        volunteer_id,
+        'An emergency request was assigned to you',
+        'Open your request updates to coordinate safely with the requester.'
+      );
+    }
+    res.status(201).json({ success: true, requestId, message: 'Help request added.' });
+  } catch (err) {
+    console.error('Create admin request error:', err.message);
+    res.status(500).json({ error: 'Could not add this help request.' });
+  }
+});
+
+app.put('/api/admin/requests/:requestId', requireAuth, requireAdmin, async (req, res) => {
+  const { user_id, volunteer_id, category, description, location_text, urgency_level, status,
+    contact_number, share_contact, image_url, show_in_previous_works, previous_work_summary } = req.body || {};
+  const sharePreviousWork = isEnabled(show_in_previous_works);
+  const publicSummary = String(previous_work_summary || '').trim();
+  if (!user_id || !String(category || '').trim() || !String(description || '').trim() ||
+      !['Critical', 'High', 'Medium', 'Low'].includes(urgency_level) ||
+      !['Pending', 'Assigned', 'Awaiting Confirmation', 'Resolved', 'Cancelled'].includes(status) ||
+      String(category).length > 100 || String(description).length > 5000 ||
+      String(location_text || '').length > 255 || String(contact_number || '').length > 32 ||
+      (sharePreviousWork && (publicSummary.length < 20 || publicSummary.length > 500))) {
+    return res.status(400).json({ error: 'Check the request details, urgency, and status.' });
+  }
+  if (['Assigned', 'Awaiting Confirmation', 'Resolved'].includes(status) && !volunteer_id) {
+    return res.status(400).json({ error: 'Assign a volunteer before using this request status.' });
+  }
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [[request]] = await connection.query(
+      'SELECT status, user_id, volunteer_id, category FROM emergency_request WHERE req_id = ? FOR UPDATE',
+      [req.params.requestId]
+    );
+    if (!request) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Help request not found.' });
+    }
+    const [[owner]] = await connection.query('SELECT user_id FROM users WHERE user_id = ?', [user_id]);
+    if (!owner) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Choose an existing requester.' });
+    }
+    if (volunteer_id && volunteer_id === user_id) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'The requester cannot also be the assigned volunteer.' });
+    }
+    if (volunteer_id) {
+      const [[volunteer]] = await connection.query(
+        "SELECT user_id FROM users WHERE user_id = ? AND role IN ('Volunteer', 'Worker')",
+        [volunteer_id]
+      );
+      if (!volunteer) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Choose an existing volunteer or worker.' });
+      }
+    }
+    await connection.query(
+      `UPDATE emergency_request
+       SET user_id = ?, volunteer_id = ?, category = ?, description = ?, location_text = ?,
+           urgency_level = ?, status = ?, contact_number = ?, share_contact = ?, image_url = ?,
+           show_in_previous_works = ?, previous_work_summary = ?,
+           assigned_at = CASE WHEN ? IN ('Assigned', 'Awaiting Confirmation')
+                              THEN COALESCE(assigned_at, NOW()) WHEN ? = 'Pending' THEN NULL ELSE assigned_at END,
+           resolved_at = CASE WHEN ? = 'Resolved' THEN COALESCE(resolved_at, NOW())
+                              WHEN ? <> 'Resolved' THEN NULL ELSE resolved_at END
+       WHERE req_id = ?`,
+      [user_id, volunteer_id || null, String(category).trim(), String(description).trim(),
+        location_text || null, urgency_level, status, contact_number || null,
+        isEnabled(share_contact) ? 1 : 0, image_url || null,
+        sharePreviousWork ? 1 : 0, sharePreviousWork ? publicSummary : null,
+        status, status, status, status,
+        req.params.requestId]
+    );
+    if (request.status !== status) {
+      await connection.query(
+        `INSERT INTO request_updates (update_id, req_id, actor_id, status, note, created_at)
+         VALUES (?, ?, ?, ?, 'Request updated by an administrator.', NOW())`,
+        [`update-${crypto.randomUUID()}`, req.params.requestId, req.authPayload.id, status]
+      );
+    }
+    const volunteerChanged = request.volunteer_id !== (volunteer_id || null);
+    if (volunteer_id && ['Assigned', 'Awaiting Confirmation', 'Resolved'].includes(status)) {
+      await ensureAssignmentConversation(
+        connection,
+        `Request ${req.params.requestId}`,
+        user_id,
+        volunteer_id
+      );
+    }
+    await connection.commit();
+    if (volunteerChanged && volunteer_id && ['Assigned', 'Awaiting Confirmation'].includes(status)) {
+      await createNotification(
+        volunteer_id,
+        'An emergency request was assigned to you',
+        `Open your request updates to coordinate safely about "${String(category).trim()}".`
+      );
+    }
+    res.json({ success: true, message: 'Help request updated.' });
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Update admin request error:', err.message);
+    res.status(500).json({ error: 'Could not update this help request.' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+app.delete('/api/admin/requests/:requestId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM emergency_request WHERE req_id = ?',
+      [req.params.requestId]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Help request not found.' });
+    res.json({ success: true, message: 'Help request deleted.' });
+  } catch (err) {
+    console.error('Delete admin request error:', err.message);
+    res.status(500).json({ error: 'Could not delete this help request.' });
   }
 });
 
@@ -1665,32 +2224,226 @@ app.get('/api/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
 // --- Admin: list users (paginated)
 app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
   try {
-    if (req.authPayload.role !== 'Admin') {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-
-    const page = Math.max(1, parseInt(req.query.page || '1', 10));
-    const limit = Math.min(100, parseInt(req.query.limit || '10', 10));
+    const parsedPage = Number.parseInt(req.query.page || '1', 10);
+    const parsedLimit = Number.parseInt(req.query.limit || '500', 10);
+    const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+    const limit = Number.isFinite(parsedLimit) ? Math.min(500, Math.max(1, parsedLimit)) : 500;
     const offset = (page - 1) * limit;
 
     const [rows] = await pool.query(
-      `SELECT user_id AS user_id, name, email, role, is_verified, joined_date 
+      `SELECT user_id, name, email, role, phone, skills, availability,
+              approval_status, is_verified, joined_date
        FROM users
-       WHERE approval_status = 'Approved' AND role <> 'Admin'
        ORDER BY joined_date DESC
        LIMIT ? OFFSET ?`,
       [limit, offset]
     );
 
     const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) AS total FROM users
-       WHERE approval_status = 'Approved' AND role <> 'Admin'`
+      'SELECT COUNT(*) AS total FROM users'
     );
 
     res.json({ users: rows, page, limit, total });
   } catch (err) {
     console.error('Admin users error', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  const { name, email, password, role, phone, skills, availability, approval_status, is_verified } = req.body || {};
+  const allowedRoles = ['User', 'Volunteer', 'Worker', 'NGO', 'Donor', 'Government', 'Admin'];
+  const allowedApprovalStatuses = ['Pending', 'Approved', 'Rejected', 'Suspended'];
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!String(name || '').trim() || String(name).trim().length > 120 ||
+      normalizedEmail.length > 191 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      typeof password !== 'string' || password.length < 12 || password.length > 128 ||
+      !allowedRoles.includes(role) ||
+      !allowedApprovalStatuses.includes(approval_status || 'Approved')) {
+    return res.status(400).json({
+      error: 'Provide a name, valid email, password of at least 12 characters, role, and account status.'
+    });
+  }
+  if (String(phone || '').length > 32 || String(skills || '').length > 5000 ||
+      String(availability || '').length > 100) {
+    return res.status(400).json({ error: 'Phone or availability is too long.' });
+  }
+  let connection;
+  try {
+    const userId = `user-${crypto.randomUUID()}`;
+    const passwordHash = await bcrypt.hash(password, 12);
+    const accountStatus = approval_status || 'Approved';
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    if (role !== 'Admin' && accountStatus === 'Approved') {
+      const [[pilot]] = await connection.query(
+        'SELECT max_members FROM pilot_settings WHERE setting_id = 1 FOR UPDATE'
+      );
+      if (!pilot) {
+        await connection.rollback();
+        return res.status(503).json({ error: 'Pilot registration is not configured.' });
+      }
+      const [[{ approvedCount }]] = await connection.query(
+        `SELECT COUNT(*) AS approvedCount FROM users
+         WHERE approval_status = 'Approved' AND role <> 'Admin'`
+      );
+      if (approvedCount >= pilot.max_members) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'The pilot has reached its approved-member limit. Add this account as Pending instead.' });
+      }
+    }
+    await connection.query(
+      `INSERT INTO users
+       (user_id, name, email, password_hash, role, phone, skills, availability,
+        approval_status, is_verified, joined_date, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+      [userId, String(name).trim(), normalizedEmail, passwordHash, role, phone || null,
+        skills || null, availability || null, accountStatus, isEnabled(is_verified) ? 1 : 0]
+    );
+    await connection.commit();
+    res.status(201).json({ success: true, userId, message: 'Member added.' });
+  } catch (err) {
+    if (connection) await connection.rollback();
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'An account already uses this email address.' });
+    }
+    console.error('Create admin user error:', err.message);
+    res.status(500).json({ error: 'Could not add this member.' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+app.put('/api/admin/users/:userId', requireAuth, requireAdmin, async (req, res) => {
+  const { name, email, password, role, phone, skills, availability, approval_status, is_verified } = req.body || {};
+  const allowedRoles = ['User', 'Volunteer', 'Worker', 'NGO', 'Donor', 'Government', 'Admin'];
+  const allowedApprovalStatuses = ['Pending', 'Approved', 'Rejected', 'Suspended'];
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!String(name || '').trim() || String(name).trim().length > 120 ||
+      normalizedEmail.length > 191 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      (password != null && password !== '' &&
+        (typeof password !== 'string' || password.length < 12 || password.length > 128)) ||
+      !allowedRoles.includes(role) ||
+      !allowedApprovalStatuses.includes(approval_status) ||
+      String(phone || '').length > 32 || String(skills || '').length > 5000 ||
+      String(availability || '').length > 100) {
+    return res.status(400).json({ error: 'Check the member details, role, status, and password length.' });
+  }
+  if (req.params.userId === req.authPayload.id &&
+      (role !== 'Admin' || approval_status !== 'Approved')) {
+    return res.status(400).json({ error: 'You cannot remove your own administrator access.' });
+  }
+  let connection;
+  try {
+    const params = [
+      String(name).trim(), normalizedEmail, role, phone || null, skills || null,
+      availability || null, approval_status, isEnabled(is_verified) ? 1 : 0
+    ];
+    let passwordClause = '';
+    if (password) {
+      passwordClause = ', password_hash = ?';
+      params.push(await bcrypt.hash(password, 12));
+    }
+    params.push(req.params.userId);
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    let pilot = null;
+    if (role !== 'Admin' && approval_status === 'Approved') {
+      [[pilot]] = await connection.query(
+        'SELECT max_members FROM pilot_settings WHERE setting_id = 1 FOR UPDATE'
+      );
+      if (!pilot) {
+        await connection.rollback();
+        return res.status(503).json({ error: 'Pilot registration is not configured.' });
+      }
+    }
+    const [activeAdmins] = await connection.query(
+      "SELECT user_id FROM users WHERE role = 'Admin' AND approval_status = 'Approved' FOR UPDATE"
+    );
+    const [[existing]] = await connection.query(
+      'SELECT user_id, role, approval_status FROM users WHERE user_id = ? FOR UPDATE',
+      [req.params.userId]
+    );
+    if (!existing) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+    const activatingMember = role !== 'Admin' && approval_status === 'Approved' &&
+      !(existing.role !== 'Admin' && existing.approval_status === 'Approved');
+    if (activatingMember) {
+      const [[{ approvedCount }]] = await connection.query(
+        `SELECT COUNT(*) AS approvedCount FROM users
+         WHERE approval_status = 'Approved' AND role <> 'Admin' AND user_id <> ?`,
+        [existing.user_id]
+      );
+      if (approvedCount >= pilot.max_members) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'The pilot has reached its approved-member limit.' });
+      }
+    }
+    if (existing.role === 'Admin' && existing.approval_status === 'Approved' &&
+        (role !== 'Admin' || approval_status !== 'Approved')) {
+      if (activeAdmins.length <= 1) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'The last active administrator cannot be demoted or suspended.' });
+      }
+    }
+    await connection.query(
+      `UPDATE users
+       SET name = ?, email = ?, role = ?, phone = ?, skills = ?, availability = ?,
+           approval_status = ?, is_verified = ?${passwordClause}
+       WHERE user_id = ?`,
+      params
+    );
+    await connection.commit();
+    res.json({ success: true, message: 'Member updated.' });
+  } catch (err) {
+    if (connection) await connection.rollback();
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'An account already uses this email address.' });
+    }
+    console.error('Update admin user error:', err.message);
+    res.status(500).json({ error: 'Could not update this member.' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+app.delete('/api/admin/users/:userId', requireAuth, requireAdmin, async (req, res) => {
+  if (req.params.userId === req.authPayload.id) {
+    return res.status(400).json({ error: 'You cannot delete your own administrator account.' });
+  }
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [admins] = await connection.query(
+      "SELECT user_id, approval_status FROM users WHERE role = 'Admin' FOR UPDATE"
+    );
+    const [[target]] = await connection.query(
+      'SELECT user_id, role, approval_status FROM users WHERE user_id = ? FOR UPDATE',
+      [req.params.userId]
+    );
+    if (!target) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+    const activeAdmins = admins.filter((admin) => admin.approval_status === 'Approved');
+    if (target.role === 'Admin' && target.approval_status === 'Approved' && activeAdmins.length <= 1) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'The last active administrator account cannot be deleted.' });
+    }
+    await connection.query('DELETE FROM users WHERE user_id = ?', [req.params.userId]);
+    await connection.commit();
+    res.json({ success: true, message: 'Member and associated account data deleted.' });
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Delete admin user error:', err.message);
+    res.status(500).json({ error: 'Could not delete this member.' });
+  } finally {
+    if (connection) connection.release();
   }
 });
 
@@ -1703,32 +2456,20 @@ app.get('/api/admin/volunteer-applications', requireAuth, requireAdmin, async (r
 
     const status = req.query.status || null;
     let q = `
-      SELECT app_id, user_id, desired_role, skills, availability, document_url, 
-             status, review_note, created_at 
-      FROM volunteer_application`;
+      SELECT va.app_id, va.user_id, va.desired_role, va.contact_name, va.organization_name,
+             va.location_text, va.skills, va.availability, va.experience, va.motivation,
+             va.consent_at, va.document_url, va.status, va.review_note, va.created_at,
+             u.name AS applicant_name, u.email AS applicant_email
+      FROM volunteer_application va
+      INNER JOIN users u ON u.user_id = va.user_id`;
     const params = [];
     if (status) {
-      q += ' WHERE status = ?';
+      q += ' WHERE va.status = ?';
       params.push(status);
     }
-    q += ' ORDER BY created_at DESC LIMIT 200';
+    q += ' ORDER BY va.created_at DESC LIMIT 200';
 
     const [rows] = await pool.query(q, params);
-
-    if (rows.length) {
-      const userIds = rows.map(r => r.user_id);
-      const [users] = await pool.query(
-        `SELECT user_id, name, email FROM users WHERE user_id IN (${userIds.map(() => '?').join(',')})`,
-        userIds
-      );
-      const usersMap = Object.fromEntries(users.map(u => [u.user_id, u]));
-      rows.forEach(r => {
-        const u = usersMap[r.user_id] || {};
-        r.applicant_name = u.name || null;
-        r.applicant_email = u.email || null;
-      });
-    }
-
     res.json({ applications: rows });
   } catch (err) {
     console.error('Admin volunteer applications error', err);
@@ -1748,12 +2489,16 @@ app.put('/api/admin/volunteer-applications/:appId/review', requireAuth, requireA
     if (note != null && String(note).length > 1000) {
       return res.status(400).json({ error: 'Review notes must be 1,000 characters or fewer.' });
     }
+    const reviewNote = String(note || '').trim();
+    if (action === 'reject' && !reviewNote) {
+      return res.status(400).json({ error: 'Add a short review note before rejecting an application.' });
+    }
 
     const newStatus = action === 'approve' ? 'Approved' : 'Rejected';
     connection = await pool.getConnection();
     await connection.beginTransaction();
     const [[appRow]] = await connection.query(
-      `SELECT user_id, skills, availability
+      `SELECT user_id, desired_role, skills, availability
        FROM volunteer_application
        WHERE app_id = ? AND status = 'Pending'
        FOR UPDATE`,
@@ -1763,26 +2508,40 @@ app.put('/api/admin/volunteer-applications/:appId/review', requireAuth, requireA
       await connection.rollback();
       return res.status(404).json({ error: 'Pending application not found.' });
     }
+    const roleByApplicationType = {
+      'Individual Volunteer': 'Volunteer',
+      Volunteer: 'Volunteer',
+      'NGO / Organization': 'NGO',
+      NGO: 'NGO',
+      Donor: 'Donor'
+    };
+    const approvedRole = Object.prototype.hasOwnProperty.call(roleByApplicationType, appRow.desired_role)
+      ? roleByApplicationType[appRow.desired_role]
+      : null;
+    if (action === 'approve' && !approvedRole) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'This application has an unsupported applicant type. Update it before approval.' });
+    }
     await connection.query(
       `UPDATE volunteer_application
        SET status = ?, review_note = ?, reviewer_id = ?, reviewed_at = NOW()
        WHERE app_id = ?`,
-      [newStatus, note ? String(note).trim() : null, req.authPayload.id, appId]
+      [newStatus, reviewNote || null, req.authPayload.id, appId]
     );
     if (newStatus === 'Approved') {
       await connection.query(
         'UPDATE users SET role = ?, skills = ?, availability = ? WHERE user_id = ?',
-        ['Volunteer', appRow.skills, appRow.availability, appRow.user_id]
+        [approvedRole, appRow.skills, appRow.availability, appRow.user_id]
       );
     }
     await connection.commit();
 
     const title = newStatus === 'Approved'
-      ? 'Volunteer Application Approved'
-      : 'Volunteer Application Rejected';
+      ? 'Community support application approved'
+      : 'Community support application reviewed';
     const body = newStatus === 'Approved'
-      ? 'Your volunteer application has been approved. Thank you for helping the community.'
-      : 'Your volunteer application has been reviewed. Please read the note from admin.';
+      ? `Your application was approved. Your account role is now ${approvedRole}. Sign out and back in to refresh your access.`
+      : 'Your application was not approved. Sign in to read the administrator review note and update your application.';
     await createNotification(appRow.user_id, title, body);
 
     res.json({ success: true, message: `Application ${newStatus.toLowerCase()}` });

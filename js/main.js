@@ -127,7 +127,7 @@ function updateAuthUI() {
   }
 
   if (adminLink) {
-    const isAdmin = isLoggedIn && (currentUser.role === 'Admin' || currentUser.role === 'Government');
+    const isAdmin = isLoggedIn && currentUser.role === 'Admin';
     adminLink.style.display = isAdmin ? '' : 'none';
   }
 
@@ -152,6 +152,7 @@ function initAuthModal() {
   const nameField = document.getElementById('authNameField');
   const nameInput = document.getElementById('authName');
   const passwordInput = document.getElementById('authPassword');
+  const passwordVisibilityToggle = document.getElementById('authShowPassword');
   const approvalNotice = document.getElementById('authApprovalNotice');
 
   if (!authForm) return;
@@ -160,8 +161,11 @@ function initAuthModal() {
 
   function renderMode() {
     const title = authForm.closest('.modal-content').querySelector('h5');
-    const rememberWrap = authForm.querySelector('.form-check');
+    const rememberCheckbox = authForm.querySelector('#rememberMe');
+    const rememberWrap = rememberCheckbox ? rememberCheckbox.closest('.form-check') : null;
     const forgotLink = authForm.querySelector('.d-flex a.small');
+    if (passwordVisibilityToggle) passwordVisibilityToggle.checked = false;
+    if (passwordInput) passwordInput.type = 'password';
     if (mode === 'login') {
       if (title) title.textContent = 'Welcome back';
       loginButton.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Log In';
@@ -200,6 +204,27 @@ function initAuthModal() {
   }
 
   renderMode();
+
+  if (passwordVisibilityToggle && !passwordVisibilityToggle.dataset.bound) {
+    passwordVisibilityToggle.addEventListener('change', () => {
+      if (passwordInput) {
+        passwordInput.type = passwordVisibilityToggle.checked ? 'text' : 'password';
+      }
+    });
+    passwordVisibilityToggle.dataset.bound = '1';
+  }
+
+  const passwordHelp = document.getElementById('authPasswordHelp');
+  if (passwordHelp && !passwordHelp.dataset.bound) {
+    passwordHelp.addEventListener('click', (event) => {
+      event.preventDefault();
+      showToast(
+        'Password reset',
+        'Contact an administrator to set a new password. Existing passwords cannot be viewed.'
+      );
+    });
+    passwordHelp.dataset.bound = '1';
+  }
 
   if (registerSwitch) {
     registerSwitch.addEventListener('click', () => {
@@ -245,6 +270,8 @@ function initAuthModal() {
         mode = 'login';
         renderMode();
         authForm.reset();
+        if (passwordVisibilityToggle) passwordVisibilityToggle.checked = false;
+        if (passwordInput) passwordInput.type = 'password';
       }
 
       const modalEl = document.getElementById('authModal');
@@ -267,7 +294,7 @@ function initAuthModal() {
 function isAdminUser() {
   return !!authToken &&
          !!currentUser &&
-         (currentUser.role === 'Admin' || currentUser.role === 'Government');
+         currentUser.role === 'Admin';
 }
 
 function showPageSection(pageId, options = {}) {

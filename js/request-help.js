@@ -24,6 +24,13 @@ function loadRequestHelpPage() {
         form.dataset.bound = '1';
     }
 
+    const shareResolvedWork = document.getElementById('shareResolvedWork');
+    if (shareResolvedWork && !shareResolvedWork.dataset.bound) {
+        shareResolvedWork.addEventListener('change', updateRequestPreviousWorkSummary);
+        shareResolvedWork.dataset.bound = '1';
+    }
+    updateRequestPreviousWorkSummary();
+
     const contactsBtn = document.getElementById('viewEmergencyContactsBtn');
     if (contactsBtn && !contactsBtn.dataset.bound) {
         contactsBtn.addEventListener('click', (e) => {
@@ -64,6 +71,16 @@ function loadRequestHelpPage() {
     loadRequestTimeline();
 }
 
+function updateRequestPreviousWorkSummary() {
+    const shareToggle = document.getElementById('shareResolvedWork');
+    const summaryField = document.getElementById('resolvedWorkSummaryField');
+    const summaryInput = document.getElementById('resolvedWorkSummary');
+    if (!shareToggle || !summaryField || !summaryInput) return;
+    summaryField.classList.toggle('d-none', !shareToggle.checked);
+    summaryInput.required = shareToggle.checked;
+    if (!shareToggle.checked) summaryInput.value = '';
+}
+
 /* ---------- Submit emergency request ---------- */
 
 async function submitEmergencyRequest(e) {
@@ -88,6 +105,8 @@ async function submitEmergencyRequest(e) {
         const people = document.getElementById('peopleAffected').value || 0;
         const phone = document.getElementById('emergencyPhone').value;
         const shareContact = document.getElementById('shareRequestContact').checked;
+        const shareResolvedWork = document.getElementById('shareResolvedWork').checked;
+        const previousWorkSummary = document.getElementById('resolvedWorkSummary').value.trim();
 
         const latVal = document.getElementById('emergencyLat').value;
         const lngVal = document.getElementById('emergencyLng').value;
@@ -102,6 +121,8 @@ async function submitEmergencyRequest(e) {
         formData.append('people_affected', people);
         formData.append('contact_number', phone);
         formData.append('share_contact', String(shareContact));
+        formData.append('show_in_previous_works', String(shareResolvedWork));
+        formData.append('previous_work_summary', previousWorkSummary);
 
         if (latVal && lngVal) {
             formData.append('lat', latVal);
@@ -126,6 +147,7 @@ async function submitEmergencyRequest(e) {
         showToast('Request shared', 'You can follow updates and manage this request below.');
 
         document.getElementById('requestHelpForm').reset();
+        updateRequestPreviousWorkSummary();
         document.getElementById('emergencyLat').value = '';
         document.getElementById('emergencyLng').value = '';
 
